@@ -13,6 +13,7 @@ const SAY = {
   stars: ['Launch! Launch! Launch!', 'You have the sky. Do something loud with it.'],
   war: ['Soldiers of Volthaven, hold those posts!', 'They brought an army. We brought you.'],
   jump: ['One city. Every universe. Try to keep up.', 'Three shards, one gate, no refunds.'],
+  ink: ['The Copycat has stolen every colour in town. Draw some back.', 'If you can draw it, you can throw it.'], page: ['Here they come. Draw!', 'Blank faces, full street. Draw something!'], copy: ['The Copycat is here. Hide your sketchbook!'], colour: ['A little colour comes back.', 'Look at that. Colour!'], full: ['Every colour is home again!'],
   wave: ['Returns fleet inbound!', 'Contacts, dead ahead. Break them!', 'They want the sky back. Refuse.'], boss: ['Head Office has entered the sector. All of it.'], clear: ['Sector clear. The gate is open, fly through it!', 'That is the last of them. Find the gate!'],
   siege: ['Siege Warden on the field!'], won: ['Post taken!', 'That one is ours!'], lost: ['They hold a post. Go and take it!', 'They have taken a post. Take it back!'], victory: ['Victory! The city is ours!'], defeat: ['The city has fallen. Regroup!'],
   gate: ['The gate is open. Run!', 'There is your way out. Go!'], fell: ['Out of time. This universe has thrown you out.'], over: ['The road ends here. For now.'],
@@ -25,42 +26,45 @@ export class Arcade {
   best(k, n) { const was = +this.store.get('best.' + k, 0) || 0; if (n > was) this.store.set('best.' + k, n); return n > was; }
 
   start(game) {
-    this.stop(); this.game = game; this.v = null; this.u = -1; this.post = null; this.flew = 0; document.body.classList.add('gaming'); document.body.classList.toggle('space', game === 'stars'); this.bar(); this.say(game);
+    this.stop(); this.game = game; this.v = null; this.u = -1; this.post = null; this.flew = 0; document.body.classList.add('gaming'); document.body.classList.toggle('space', game === 'stars'); document.body.classList.toggle('inking', game === 'ink'); this.bar(); this.say(game);
     if (game === 'war') this.front(); if (game === 'jump') { this.shardG ||= new THREE.OctahedronGeometry(1, 0); this.beamG ||= new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0); }
   }
   stop() {
-    this.rain(false); this.warp.stop(); this.shards?.forEach(o => { o.g.removeFromParent(); o.m.dispose(); o.b.dispose(); }); this.shards = null; this.gate?.dispose(); this.gate = null; this.planes?.forEach(p => p.s.dispose()); this.planes = null; this.posts?.forEach(p => { p.g.removeFromParent(); p.own.forEach(m => { m.map?.dispose(); m.dispose(); }); }); this.posts = null; this.smoke?.forEach(s => { s.m.removeFromParent(); s.m.material.dispose(); }); this.smoke = null;
-    if (this.mod.look) this.ink(false); this.mod = PLAIN; this.game = ''; this.v = null; $('#gamebar').replaceChildren(); $('#gamebar').hidden = true; document.body.classList.remove('gaming', 'space');
+    this.rain(false); this.pen?.stop(); this.warp.stop(); this.shards?.forEach(o => { o.g.removeFromParent(); o.m.dispose(); o.b.dispose(); }); this.shards = null; this.gate?.dispose(); this.gate = null; this.planes?.forEach(p => p.s.dispose()); this.planes = null; this.posts?.forEach(p => { p.g.removeFromParent(); p.own.forEach(m => { m.map?.dispose(); m.dispose(); }); }); this.posts = null; this.smoke?.forEach(s => { s.m.removeFromParent(); s.m.material.dispose(); }); this.smoke = null;
+    if (this.mod.look) this.ink(false); this.mod = PLAIN; this.game = ''; this.v = null; $('#gamebar').replaceChildren(); $('#gamebar').hidden = true; document.body.classList.remove('gaming', 'space', 'inking');
   }
 
   // ---------- Scoreboard ----------
   bar() {
     const b = $('#gamebar'); b.hidden = false; b.className = this.game;
     if (this.game === 'war') { const side = (c, n) => { const d = el('div', undefined, 'side ' + c), t = el('b', '150'), i = el('i'), s = el('s'); i.append(s); d.append(el('small', n), t, i); return { d, t, s }; }, a = side('us', 'Volthaven'), z = side('foes', 'The Returns'), mid = el('div', undefined, 'posts'), p = POSTS.map(o => { const e = el('span', o.n), u = el('u'); e.prepend(u); mid.append(e); return { e, u }; }); b.replaceChildren(a.d, mid, z.d); this.ui = { a, z, p }; }
-    else if (this.game === 'jump') { const lives = el('span', '', 'lives'), clock = el('b'), got = el('span', '', 'got'), n = el('span', '', 'n'); b.replaceChildren(lives, clock, got, n); this.ui = { lives, clock, got, n }; } else { const w = el('span', '', 'n'); b.replaceChildren(w); this.ui = { w }; }
+    else if (this.game === 'jump') { const lives = el('span', '', 'lives'), clock = el('b'), got = el('span', '', 'got'), n = el('span', '', 'n'); b.replaceChildren(lives, clock, got, n); this.ui = { lives, clock, got, n }; } else if (this.game === 'ink') { const n = el('span', 'Ink'), i = el('i'), s = el('s'), hues = el('span', '', 'hues'), book = el('span', '', 'n'); i.append(s); hues.append(...[0, 1, 2].map(() => el('u'))); b.replaceChildren(n, i, hues, book); this.ui = { s, hues, book }; } else { const w = el('span', '', 'n'); b.replaceChildren(w); this.ui = { w }; }
   }
   draw() {
     const v = this.v, u = this.ui, put = (e, s) => { if (e.textContent !== s) e.textContent = s; }; if (!v) return;
     if (this.game === 'war') { put(u.a.t, String(v.l[0])); put(u.z.t, String(v.l[1])); u.a.s.style.transform = `scaleX(${v.l[0] / 150})`; u.z.s.style.transform = `scaleX(${v.l[1] / 150})`; v.p.forEach(([k, own], i) => { u.p[i].e.className = own > 0 ? 'us' : own < 0 ? 'foes' : ''; u.p[i].u.style.height = Math.abs(k) * 100 + '%'; u.p[i].u.style.background = k > 0 ? OURS : THEIRS; }); }
     else if (this.game === 'jump') { put(u.lives, '♥'.repeat(v.v) + '♡'.repeat(Math.max(0, 3 - v.v))); u.lives.setAttribute('aria-label', v.v + ' lives'); put(u.clock, Math.floor(v.c / 60) + ':' + String(v.c % 60).padStart(2, '0')); u.clock.classList.toggle('low', v.c <= 10 && !v.over); put(u.got, v.s.map(s => (s[3] ? '◆' : '◇')).join('')); put(u.n, v.n + (v.n === 1 ? ' universe crossed' : ' universes crossed')); }
+    else if (this.game === 'ink') { u.s.style.transform = `scaleX(${this.pen.pot})`; const k = this.colours(); [...u.hues.children].forEach((e, i) => e.classList.toggle('on', i < k)); u.hues.setAttribute('aria-label', k + ' of 3 colours back'); put(u.book, 'Sketchbook ' + this.pen.found); }
     else put(u.w, v.w ? 'Wave ' + v.w : '');
   }
+  colours() { const v = this.v; return !v || (!v.d && !v.f) ? 0 : v.d % 3 || (v.f ? 0 : 3); }
   goal() {
     const v = this.v, S = this.S; if (!v) return GAMES[this.game].name;
+    if (this.game === 'ink') return S.boss ? 'Beat the Copycat. Fuse two drawings!' : S.left > 0 ? `${S.left} left` : v.f ? 'Get ready to draw' : S.next ? (v.d ? `More in ${S.next}` : `They come in ${S.next}. Try drawing!`) : 'Get ready to draw';
     if (this.game === 'stars') return v.gate ? 'Fly through the gate' : S.boss ? 'Break the Head Office' : v.i ? 'Fleet inbound' : S.left > 0 ? `${S.left} ship${S.left > 1 ? 's' : ''} left` : S.next ? `Fleet arrives in ${S.next}` : 'Get ready';
     if (this.game === 'war') { if (!v.on) return v.c ? `The battle starts in ${v.c}` : 'Get ready'; const mine = v.p.filter(p => p[1] > 0).length, n = this.standing(); return n >= 0 && v.p[n][1] <= 0 ? `Taking post ${POSTS[n].n}` : n >= 0 && mine < 3 ? `Post ${POSTS[n].n} is ours. Take another` : mine === 3 ? 'All posts ours. Hold them!' : 'Take and hold the posts'; }
     return v.over ? `A new run starts in ${v.over}` : v.gate ? 'Reach the gate!' : `Shards: ${v.s.filter(s => s[3]).length} of 3`;
   }
-  where() { const v = this.v; return this.game === 'stars' ? SECTORS[v?.s || 0] : this.game === 'war' ? `City War, round ${v?.n || 1}` : UNIVERSES[v?.u || 0].name; }
+  where() { const v = this.v; return this.game === 'stars' ? SECTORS[v?.s || 0] : this.game === 'ink' ? `Living Ink, page ${Math.max(1, v?.w || 1)}` : this.game === 'war' ? `City War, round ${v?.n || 1}` : UNIVERSES[v?.u || 0].name; }
   standing() { return POSTS.findIndex(p => Math.hypot(p.x - this.me.pos.x, p.z - this.me.pos.z) < 14); }
   // Where the marker points.
   target() {
-    const v = this.v, p = this.me.pos; if (!v) return null; const near = a => a.reduce((b, o) => (!b || Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? o : b), null);
+    const v = this.v, p = this.me.pos; if (!v) return null; if (this.game === 'ink') { const b = this.S.boss; return b ? { x: b.pos.x, y: b.pos.y + 2, z: b.pos.z } : null; } const near = a => a.reduce((b, o) => (!b || Math.hypot(o.x - p.x, o.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? o : b), null);
     if (this.game === 'war') return this.standing() >= 0 ? null : near(POSTS.filter((o, i) => v.p[i][1] <= 0).map(o => ({ x: o.x, y: 10, z: o.z })));
     if (v.over || this.warp.busy) return null; return v.gate ? { x: v.gate[0], y: 5, z: v.gate[2] } : near(v.s.filter(s => !s[3]).map(s => ({ x: s[0], y: s[1], z: s[2] })));
   }
   map(dot, x) {
-    const v = this.v; if (!v || this.game === 'stars') return;
+    const v = this.v; if (!v || this.game === 'stars') return; if (this.game === 'ink') { for (const k of this.pen.marks.values()) dot(k.pos, k.parts[0].colour, k.big ? 8 : 5); return; }
     if (this.game === 'war') POSTS.forEach((p, i) => { const own = v.p[i][1]; x.strokeStyle = own > 0 ? OURS : own < 0 ? THEIRS : NOBODY; x.lineWidth = 3; x.beginPath(); x.arc(p.x, p.z, 14, 0, 7); x.stroke(); });
     else { for (const s of v.s) if (!s[3]) dot({ x: s[0], z: s[2] }, '#7fe8ff', 5); if (v.gate) dot({ x: v.gate[0], z: v.gate[2] }, '#ffffff', 7); }
   }
@@ -123,12 +127,16 @@ export class Arcade {
   // ---------- Every frame, and every message ----------
   step(dt, t) {
     this.v = this.S.g || this.v; const sp = this.space(); if (this.game === 'war') this.stepWar(dt, t); else if (this.game === 'jump') this.stepJump(dt, t);
+    else if (this.game === 'ink') { this.pen.step(dt, t, this.v); this.mod = this.inkMod ||= { ...PLAIN }; this.mod.gray = [0.93, 0.62, 0.3, 0][this.colours()]; if (this.v) this.rain(this.world.realm === 7, t); }
     else if (sp?.on && this.v && !this.warp.busy) { if (this.v.s !== sp.sky.sector) sp.sky.set(this.v.s); if (this.v.gate && !sp.gate) sp.openAt(this.v.gate); if (!this.v.gate && sp.gate) sp.shut(); }
     const k = this.warp.update(this.camera, dt); if (k > 0) { this.camera.fov += (150 - this.camera.fov) * k * 0.35; this.camera.updateProjectionMatrix(); } this.draw();
   }
   // True when the message is dealt with here.
   hear(m) {
     const sp = this.space(), fx = this.fx, me = this.me; if (this.game === 'stars' && sp.hear(m)) return true;
+    if (this.game === 'ink') { if (this.pen.hears(m)) return true;
+      if (m.t === 'wave') { this.S.wave = m.n; if (this.world.realm !== m.realm) { this.world.setRealm(this.S.realm = m.realm); } this.say(m.boss ? 'copy' : 'page'); this.snd.play('horn'); return true; }
+      if (m.t === 'clear') { this.best('ink', m.n); const full = m.n % 3 === 0; this.say(full ? 'full' : 'colour'); if (full) this.card('You drew it all back', 'In full colour'); this.snd.play('chime'); fx.ring(me.pos, 60, this.colour(this.id()), 1.6); return true; } }
     switch (m.t) {
       case 'wave': this.S.wave = m.n; this.say(m.boss ? 'boss' : 'wave'); this.snd.play('horn'); return true;
       case 'clear': if (this.best('stars', m.n)) this.newBest = m.n; this.say('clear'); return true;

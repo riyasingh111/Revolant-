@@ -73,17 +73,17 @@ export class Room {
 
   // Skyline Cup: one rival hero who dashes, shoots, slashes and telegraphs an ultimate.
   stepRival(m, dt) {
-    const p = this.alive()[0]; let mx = 0, mz = 0;
+    const p = (m.prey && this.alive().find(q => q.id === m.prey)) || this.alive()[0]; let mx = 0, mz = 0;
     const slow = this.fields.some(f => Math.hypot(f.x - m.x, f.z - m.z) < f.r) ? 0.35 : 1, sdt = dt * slow; m.slow = slow < 1;
     if (!p) { m.hp = Math.min(m.max, m.hp + m.max * dt * 0.25); m.ult = Math.max(m.ult, 3); }
     else {
       const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d; m.yaw = Math.atan2(-dx, -dz);
       m.ult -= sdt; m.cd -= sdt; m.rush -= sdt; m.turn -= sdt; if (m.turn < 0) { m.turn = 1 + Math.random() * 1.6; m.side *= -1; if (m.y < 0.1 && Math.random() < 0.45) m.vy = 12; }
-      if (m.casting > 0) { m.casting -= sdt; if (m.casting <= 0) { this.all({ t: 'rult', id: m.id, hero: m.hero, at: [r2(m.cx), 0, r2(m.cz)] }); for (const q of this.alive()) if (Math.hypot(q.x - m.cx, q.z - m.cz) < 10 && q.y < 5) this.hurt(q, 38, { name: HEROES[m.hero].name }); } }
+      if (m.casting > 0) { m.casting -= sdt; if (m.casting <= 0) { this.all({ t: 'rult', id: m.id, hero: m.hero, at: [r2(m.cx), 0, r2(m.cz)] }); for (const q of this.alive()) if (Math.hypot(q.x - m.cx, q.z - m.cz) < 10 && q.y < 5) this.hurt(q, 38, { name: m.alias || HEROES[m.hero].name }); } }
       else if (m.ult < 0) { m.ult = 13; m.casting = 1.5; m.cx = p.x; m.cz = p.z; this.all({ t: 'rwarn', id: m.id, hero: m.hero, at: [r2(p.x), 0, r2(p.z)] }); }
-      else if (m.rush < 0) { mx = nx * 2.1; mz = nz * 2.1; if (d < 2.6) { m.rush = 3 + Math.random() * 1.5; if (Math.abs(p.y - m.y) < 2.5) { this.all({ t: 'swing', id: m.id }); this.hurt(p, 15, { name: HEROES[m.hero].name }); } } else if (m.rush < -1.6) m.rush = 2.5; }
+      else if (m.rush < 0) { mx = nx * 2.1; mz = nz * 2.1; if (d < 2.6) { m.rush = 3 + Math.random() * 1.5; if (Math.abs(p.y - m.y) < 2.5) { this.all({ t: 'swing', id: m.id }); this.hurt(p, 15, { name: m.alias || HEROES[m.hero].name }); } } else if (m.rush < -1.6) m.rush = 2.5; }
       else { const pull = d > 13 ? 1 : d < 7 ? -0.8 : 0; mx = nx * pull - nz * m.side * 0.8; mz = nz * pull + nx * m.side * 0.8;
-        if (m.cd < 0 && d < 34) { m.cd = 0.85; const to = { x: p.x, y: p.y + 1, z: p.z }, fly = 0.22 + d / 70; this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly }); this.later(fly, () => { for (const q of this.alive()) if (Math.hypot(q.x - to.x, q.y + 1 - to.y, q.z - to.z) < 1.5) this.hurt(q, 9, { name: HEROES[m.hero].name }); }); } }
+        if (m.cd < 0 && d < 34) { m.cd = 0.85; const to = { x: p.x, y: p.y + 1, z: p.z }, fly = 0.22 + d / 70; this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly }); this.later(fly, () => { for (const q of this.alive()) if (Math.hypot(q.x - to.x, q.y + 1 - to.y, q.z - to.z) < 1.5) this.hurt(q, 9, { name: m.alias || HEROES[m.hero].name }); }); } }
     }
     const drag = Math.exp(-5 * dt), v = MOBS.rival.speed * slow; m.vx *= drag; m.vz *= drag; m.x += (mx * v + m.vx * 0.5) * dt; m.z += (mz * v + m.vz * 0.5) * dt;
     if (collide(city, m, 0.6) && p && p.y > m.y + 2) m.vy = 13; const g = groundAt(city, m.x, m.z, m.y); m.vy -= 28 * dt; m.y += m.vy * dt; if (m.y <= g) { m.y = g; m.vy = 0; }
@@ -190,6 +190,7 @@ export class Room {
 
   tick(dt) {
     if (this.paused) return; // solo only: a comic page or menu is open
+    if (this.pen) dt *= 0.25; // solo only: time waits for the artist
     this.time += dt;
     const due = this.delayed.filter(d => d.at <= this.time);
     this.delayed = this.delayed.filter(d => d.at > this.time);
@@ -338,6 +339,8 @@ export function connect(ws) {
         return;
       }
       case 'go': room.rules?.go?.(room, me); return; // through a gate
+      case 'ink': room.rules?.ink?.(room, me, m); return; // a drawing
+      case 'pen': if (room.kind === 'solo') room.pen = !!m.on; return;
       case 'take': room.rules?.take?.(room, me, m.i | 0); return; // a shard
       case 'revive': { // kneel beside a fallen friend to bring them back
         const o = room.players.get(m.id);

@@ -17,6 +17,7 @@ Open http://localhost:4870 in Chrome or Edge.
 | Story, season one: The Returns Department | Six comedy chapters told in comic pages that pause the game |
 | Home | Pick a partner (girlfriend, boyfriend or partner), have family dinner with Nan and Pip, go on a date, read messages |
 | Skyline Cup | Anime tournament against six rival heroes, each with a telegraphed ultimate |
+| Living Ink | Draw any shape and it becomes a power: a line pierces, a zigzag jumps between enemies, a circle holds them, a heart heals, a star explodes, a spiral pulls, a wave hunts. Two drawings that meet fuse into a new one. The Copycat throws your own drawings back at you |
 | Star Battle | Fly a fighter in open space. Shoot down the fleet, break the Head Office every third wave, then fly through a gate to the next sector |
 | City War | Two armies fight for posts A, B and C. Hold more posts than the enemy to drain its 150 tickets first |
 | Universe Jump | Six universes with different rules: low gravity, a drawn world, being a giant, double speed, neon rain, no colour. Find three shards, reach the gate, three lives |
@@ -48,6 +49,10 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 | Enter, U | Chat to all, chat to crew | |
 | C | Body camera on or off. Also on the front page under **Play with your body** | |
 | Tab | Players, crews, invite link, settings | |
+
+### In Living Ink
+
+Hold the right mouse button (or B) and draw, then let go to throw. On a phone, tap Draw and use one finger. With the body camera, raise your left hand and draw with your right.
 
 ### In a ship
 

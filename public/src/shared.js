@@ -82,6 +82,7 @@ export const REALMS = ['Volthaven', 'The Aurora', 'The World\'s End', 'The After
 
 // ---------- The big games. Their rules are in games.js ----------
 export const GAMES = {
+  ink: { name: 'Living Ink', tag: 'Draw a power. It comes alive', line: 'Draw anything in the air and it becomes a real power. Throw one drawing into another, yours or a friend\'s, and they fuse. The Copycat steals what you draw.' },
   stars: { name: 'Star Battle', tag: 'Dogfights in open space', line: 'Take a ship up. Shoot down the Returns Department fleet, break the Head Office, then fly through the gate to the next sector.' },
   war: { name: 'City War', tag: 'Two armies, three posts', line: 'Fight beside your own soldiers. Hold posts A, B and C to drain the enemy army before it drains yours.' },
   jump: { name: 'Universe Jump', tag: 'New universe, new rules', line: 'Grab three shards, reach the gate and leap. Be a giant, float on the moon, or get drawn in ink. How many can you cross?' },

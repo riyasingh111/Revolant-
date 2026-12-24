@@ -16,13 +16,13 @@ export class Gestures {
   constructor() { this.reset(); }
   reset() {
     this.calib = []; this.base = null; this.fit = null; this.arms = null;
-    this.pushT = 0; this.upT = 0; this.leftT = 0; this.wasUp = false; this.swordCd = 0; this.jumpCd = 0;
+    this.pushT = 0; this.upT = 0; this.leftT = 0; this.penT = 0; this.wasUp = false; this.swordCd = 0; this.jumpCd = 0;
     this.latch = {}; this.knee = 0; this.jogT = 0; this.last = null;
   }
 
   // w: world landmarks, s: screen landmarks (0..1), t: seconds
   update(w, s, t) {
-    const out = { ok: false, fire: false, sword: false, q: false, e: false, r: false, jump: false, run: false, turn: 0, arms: null, progress: 0 };
+    const out = { ok: false, fire: false, sword: false, q: false, e: false, r: false, jump: false, run: false, turn: 0, arms: null, progress: 0, pen: null };
     if (!w || !s || ![L.ls, L.rs].every(i => seen(w[i]))) { this.last = null; return out; }
     const dt = this.last === null ? 0.033 : Math.min(0.2, Math.max(0.001, t - this.last));
     this.last = t;
@@ -63,6 +63,10 @@ export class Gestures {
     const rf = reach(L.rs, L.rw) > 0.3 && level(L.rs, L.rw);
     const lf = reach(L.ls, L.lw) > 0.3 && level(L.ls, L.lw);
     const ru = above(L.rw), lu = above(L.lw);
+
+    // Left hand up holds a brush; the right hand moves it. In shoulder widths, x to your right, y up.
+    this.penT = lu && seen(w[L.rw]) ? this.penT + dt : 0;
+    if (this.penT > 0.15) { const u = this.base.sh || 0.2; out.pen = [-(s[L.rw].x - mid.x) / u, -(s[L.rw].y - mid.y) * 0.75 / u]; }
 
     // A held pose fires once, then has to be released.
     const once = (k, on, held, need) => {
