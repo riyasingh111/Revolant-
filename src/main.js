@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { HEROES, CREWS, REALMS, HALF, makeCity, indexCity, collide, groundAt, rayCity } from './shared.js';
+import { HEROES, LIFE, CREWS, REALMS, HALF, makeCity, indexCity, collide, groundAt, rayCity } from './shared.js';
 import { buildWorld, carMesh } from './world.js';
 import { airPass } from './air.js';
 import { Hero, Mob, Rival, ANIM, TOON } from './actors.js';
@@ -37,11 +37,11 @@ document.body.classList.toggle('touch', touch);
 // ---------- Renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = small ? 1.45 : 1.3; // phones are used in brighter places
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 0.1, 1600);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }));
 // The scene is drawn once into its own smoothed buffer; every effect after that works on plain ones.
-const sceneRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4) });
+const sceneRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) });
 const scenePass = new RenderPass(scene, camera); { const draw = scenePass.render.bind(scenePass); scenePass.render = (r, w, read, ...a) => draw(r, w, sceneRT, ...a); scenePass.setSize = (w, h) => sceneRT.setSize(w, h); }
 // Ink: contour lines wherever depth breaks, plus printed dots in the shadows.
 const ink = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2(1, 1) }, w: { value: 1.4 }, on: { value: 1 } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform sampler2D tDiffuse,tDepth;uniform vec2 px;uniform float w,on;
@@ -58,22 +58,25 @@ const ink = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { va
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.0);
 composer.addPass(scenePass); composer.addPass(ink); composer.addPass(bloom); { const size = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => size(w / 2, h / 2); } let air = null; // the realistic pass joins once the city exists
 // Tone mapping and the final grade in one step: contrast, vignette, and colour that drains away in grief or near death.
-const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 } }); {
-  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,hurt,real,seed;vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'texture2D(tDiffuse,p)').replaceAll('gl_FragColor', 'px');
+const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 }, sharp: { value: 0 }, src: { value: new THREE.Vector2() } }); {
+  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,hurt,real,seed,sharp;uniform vec2 src;vec4 tx(vec2 p){vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
   grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.3,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.04,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);c=mix(c,vec3(l)*vec3(.86,.95,1.05),sad);c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
+// Automatic quality on phones: [scene pixels per screen point, contact shadows and wet reflections]. The best level that ran well is remembered.
+const LEVELS = [[2, 1], [1.75, 1], [1.5, 1], [1.5, 0], [1.25, 0], [1.05, 0]]; let level = clamp(Math.round(+store.get('level', 2)) || 0, 0, LEVELS.length - 1), best = 0;
 function resize() {
-  const w = innerWidth || 1, h = innerHeight || 1, base = Math.min(devicePixelRatio || 1, gfx === 'high' ? 2 : small ? 1.6 : 1.25);
-  const pr = gfx === 'low' ? 0.7 : gfx === 'high' ? base : base * scale;
-  renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
-  ink.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); ink.uniforms.w.value = Math.max(1, pr * 1.15); const inked = look === 'comic'; ink.uniforms.on.value = TOON.value = inked ? 1 : 0; ink.enabled = inked || !air; grade.uniforms.real.value = inked ? 0 : 1; document.body.classList.toggle('real', !inked); if (air) { air.enabled = !inked; air.uniforms.rich.value = gfx === 'low' || (small && gfx !== 'high') ? 0 : 1; air.size(Math.floor(w * pr), Math.floor(h * pr)); } bloom.enabled = gfx !== 'low'; camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = innerWidth || 1, h = innerHeight || 1, base = Math.min(devicePixelRatio || 1, gfx === 'high' || small ? 2 : 1.25), lv = LEVELS[level];
+  const pr = small ? (gfx === 'low' ? 1 : gfx === 'high' ? base : Math.min(base, lv[0])) : gfx === 'low' ? 0.7 : gfx === 'high' ? base : base * scale, out = small ? Math.max(pr, base) : pr; // the finished picture is enlarged and sharpened to the screen's own pixels
+  grade.uniforms.sharp.value = small ? 0.2 : 0; grade.uniforms.src.value.set(1 / (w * pr), 1 / (h * pr)); renderer.setPixelRatio(out); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
+  ink.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); ink.uniforms.w.value = Math.max(1, pr * 1.15); const inked = look === 'comic'; ink.uniforms.on.value = TOON.value = inked ? 1 : 0; ink.enabled = inked || !air; grade.uniforms.real.value = inked ? 0 : 1; document.body.classList.toggle('real', !inked); if (air) { air.enabled = !inked; air.uniforms.rich.value = gfx === 'low' || (small && gfx === 'auto' && !lv[1]) ? 0 : 1; air.size(Math.floor(w * pr), Math.floor(h * pr)); } bloom.enabled = gfx !== 'low'; camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
 const city = indexCity(makeCity()), world = buildWorld(scene, renderer, city), fx = new FX(scene), snd = new Sound();
 air = airPass(camera, sceneRT, world.shared, scene.fog, world.sun); composer.insertPass(air, 2); resize();
-world.thunder = () => snd.play('thunder'); if (small) world.sun.shadow.mapSize.set(1024, 1024);
+world.thunder = () => snd.play('thunder'); if (small) { world.sun.shadow.mapSize.set(1536, 1536); world.reach = 34; }
+const fill = small ? new THREE.PointLight('#ffe6cc', 0, 9, 1.6) : null; if (fill) scene.add(fill); // on a small screen your hero needs to stand out from the street
 snd.vol = +store.get('vol', 0.8); snd.voiceOn = store.get('narr', '1') === '1';
 
 // ---------- State ----------
@@ -429,7 +432,7 @@ function on(m) {
   switch (m.t) {
     case 'nojoin': { const s = ws; ws = null; s.close(); $('#msg').textContent = m.why; return; }
     case 'welcome': {
-      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; story.enter(); me.max = me.hp = HEROES[pick].hp;
+      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; story.enter(); me.max = me.hp = HEROES[pick].hp * LIFE;
       S.gagT = 35; S.idle = 0; voice = new Voice(send, pick, $('#change').checked); syncCars(m.cars); $('#lobby').hidden = true; $('#phone').hidden = true; S.phone = false; $('#hud').append($('#cam')); $('#hud').hidden = false; document.documentElement.style.setProperty('--hero', heroColor(pick)); buildPowers();
       $('#mcode').textContent = m.kind === 'solo' ? '(solo)' : m.code; $('#invite-row').hidden = m.kind === 'solo'; $('#switch').hidden = m.kind === 'solo' || (m.versus && m.kind === 'world');
       if (S.run) { story.end(); beginRun(); } else caption(snd.announce('enter'), 4); if (m.kind === 'friends') note('City code ' + m.code + (touch ? (m.kind === 'friends' && $('#code').value.trim().toUpperCase() !== m.code ? '. Tap Invite to send it.' : '.') : '. Press Tab to copy the invite link.')); note(touch ? 'The menu shows what every button does.' : 'Tab shows all controls. V says something heroic.');
@@ -547,7 +550,10 @@ function thumbHud() {
 }
 const turn = (dx, dy) => { me.cy -= dx; me.pitch = clamp(me.pitch - dy, -1.35, 1.3); mouse.recent = true; clearTimeout(mt); mt = setTimeout(() => { mouse.recent = false; }, 1200); };
 thumbs({
-  look: (dx, dy) => { if (!S.playing || S.film || S.menu || S.phone || S.dead) return; const s = 0.0062 * +$('#sens').value; turn(dx * s, dy * s * 0.8); },
+  look: (dx, dy, e) => { // slow drags aim finely, a quick flick still turns you around
+    if (!S.playing || S.film || S.menu || S.phone || S.dead) return; const ms = clamp(e.timeStamp - (S.lookT || 0), 4, 50); S.lookT = e.timeStamp;
+    const s = 0.0028 * (1 + 0.6 * clamp(Math.hypot(dx, dy) / ms / 1.6 - 0.25, 0, 1)) * (mouse.fire ? 0.75 : 1) * +$('#sens').value; turn(dx * s, dy * s * 0.7);
+  },
   press: k => {
     if (!S.playing || S.comic || S.film || S.menu || S.phone || S.dead || (story.busy && k !== 'ctx')) return; if (S.chat) closeChat(false);
     ({ fire: () => { mouse.fire = true; }, sword: slash, q: () => cast('q', true), e: () => cast('e', true), r: () => cast('r', true), jump: () => { keys.add('Space'); jump(); }, swing: () => { keys.add('ShiftLeft'); if (me.ground) { jump(); me.vel.y = 17; } }, ctx: () => { if (ctx === 'kneel') keys.add('KeyZ'); else toggleCar(); } })[k]?.();
@@ -594,7 +600,7 @@ addEventListener('keydown', e => {
   ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: toggleCar, KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); mouse.fire = false; });
-addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; const s = 0.0022 * +$('#sens').value; turn(e.movementX * s, e.movementY * s); });
+addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
 $('#view').addEventListener('mousedown', e => { if (!S.playing || S.menu || S.phone || S.dead || !$('#choice').hidden) return; lock(); if (e.button === 0) mouse.fire = true; if (e.button === 2) slash(); });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; }); $('#view').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.playing && !S.chat && !S.dead && !S.menu && !S.phone && !S.comic && !S.film && !story.busy) menu(true); });
@@ -663,10 +669,20 @@ const rift = new THREE.Group(); { const a = new THREE.Mesh(new THREE.OctahedronG
 
 // ---------- Loop ----------
 let last = performance.now(), sendT = 0, flow = 1;
+// Phones aim for a steady 35 to 60 frames. A lower level is kept only if it really made the game faster:
+// when the phone's processor is the slow part, a blurrier picture would gain nothing.
+let pace = 0, trial = null;
+function tune(raw) {
+  pace = pace ? pace + (raw - pace) * Math.min(1, raw * 2) : raw; const go = n => { level = n; slowT = 0; store.set('level', n); resize(); };
+  if (trial) { if ((trial.t += raw) < 3) return; const gained = pace < trial.was * 0.93; if (gained) best = level; else { best = trial.from; go(trial.from); } S.tuned = !gained; trial = null; return; }
+  slowT += ((raw > 0.029 ? 1 : raw < 0.0185 ? -0.2 : 0) - slowT * 0.02) * raw * 1.2;
+  if (slowT > 2 && level < LEVELS.length - 1 && !S.tuned) { trial = { from: level, was: pace, t: 0 }; go(level + 1); } else if (slowT < -2 && level > best) go(level - 1);
+}
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (S.comic || (frozen() && !S.film)) return; tick(Math.min(0.05, Math.max(0.001, raw)));
   // Automatic quality: trade resolution for smoothness.
-  if (gfx === 'auto' && raw < 0.12 && now > 6000) { slowT += ((raw > 0.024 ? 1 : raw < 0.0175 ? -0.35 : 0) - slowT * 0.02) * raw * 3; if (slowT > 2 && scale > (small ? 0.5 : 0.65)) { scale -= 0.1; slowT = 0; resize(); } else if (slowT < -2 && scale < 1) { scale += 0.1; slowT = 0; resize(); } }
+  if (small) { if (gfx === 'auto' && S.playing && !S.film && raw < 0.2) tune(raw);
+  } else if (gfx === 'auto' && raw < 0.12 && now > 6000) { slowT += ((raw > 0.024 ? 1 : raw < 0.0175 ? -0.35 : 0) - slowT * 0.02) * raw * 3; if (slowT > 2 && scale > 0.65) { scale -= 0.1; slowT = 0; resize(); } else if (slowT < -2 && scale < 1) { scale += 0.1; slowT = 0; resize(); } }
 }
 function tick(dt) {
   if (camera.view?.enabled && (S.playing || S.film)) camera.clearViewOffset();
@@ -696,7 +712,9 @@ function tick(dt) {
   }
   fx.update(dt); world.update(dt, t, S.film && cinema.o ? cinema.o : S.playing ? me.pos : stage, S.playing ? [...mobs.values()].map(m => m.pos) : []);
   if (S.film || !S.playing) { const l = fx.lights[0], q = S.film ? 3.2 : 8; l.color.set('#ffe0bd'); l.position.set(S.film ? -0.9 : -1.9, S.film ? 0.5 : 1.35, S.film ? 0.2 : -0.6).applyQuaternion(camera.quaternion).add(camera.position); l.intensity = q; } // a soft key light beside the lens
+  if (small && S.playing && !S.film) { const sh = world.sun.shadow; sh.autoUpdate = false; sh.needsUpdate = (S.odd = !S.odd); } else world.sun.shadow.autoUpdate = true; // half the shadow work on phones
+  if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
   composer.render();
 }
-if (new URLSearchParams(location.search).has('debug')) window.game = { S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, send, leave, gag, page, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
 requestAnimationFrame(frame); $('#loading')?.remove();

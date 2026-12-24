@@ -14,6 +14,7 @@ export const CREWS = [
   { name: 'Lime', color: '#b6f04a' },
 ];
 
+export const LIFE = 2; // every hero's health is hp times this, in the rules and on screen
 export const HEROES = {
   tidewire: {
     name: 'Tidewire', real: 'Ines Marrow', role: 'Controller', hp: 110, speed: 1.0, color: '#27c4d9', suit: '#123b4a', trim: '#d8f3f0',

@@ -348,7 +348,7 @@ export function buildWorld(scene, renderer, city) {
       nextFlash -= dt; if (nextFlash < 0 && realm % 2 === 0) { nextFlash = 18 + Math.random() * 30; flash = 1; this.thunder?.(); }
       flash = Math.max(0, flash - dt * 2.4); sky.material.uniforms.flash.value = flash * (0.6 + 0.4 * Math.sin(t * 60));
       // Snap the shadow frustum so edges do not shimmer while moving.
-      const wide = this.close ? 15 : 46; if (sun.shadow.camera.right !== wide) { Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = this.close ? 0.02 : 0.05; }
+      const wide = this.close ? 15 : this.reach || 46; if (sun.shadow.camera.right !== wide) { Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = this.close ? 0.02 : 0.05; }
       sun.target.position.set(Math.round(focus.x / 2) * 2, focus.y * (this.close ? 1 : 0.5), Math.round(focus.z / 2) * 2);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 170);
       beaconMat.color.setRGB(0.4 + 2.4 * Math.max(0, Math.sin(t * 2.4)), 0.12, 0.06);
