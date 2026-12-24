@@ -31,6 +31,7 @@ import { FoeShip } from './ships.js';
 import { Space, SHIPKIT } from './space.js';
 import { Arcade } from './arcade.js';
 import { Pen } from './pen.js';
+import { ROAD, SEATS, seatAt } from './road.js';
 
 const $ = s => document.querySelector(s);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -93,7 +94,7 @@ const S = { game: '', g: null, run: null, comic: false, gagT: 40, phone: false, 
 let ws = null, voice = null, id = 0, t = 0;
 const people = new Map(), mobs = new Map(), cars = new Map();
 let pick = HEROES[store.get('hero')] ? store.get('hero') : 'tidewire';
-const me = { pos: V(0, 0, 30), vel: V(), yaw: 0, cy: 0, pitch: -0.08, ground: true, jumps: 0, hp: 100, max: 100, ult: 0, cd: { q: 0, e: 0, gun: 0, sword: 0 }, line: null, freeT: 0, swings: 0, shootT: 0, castT: 0, fly: 0, dash: 0, slam: false, car: -1, spd: 0, slowT: 0, hist: [], anim: 0, model: null };
+const me = { pos: V(0, 0, 30), vel: V(), yaw: 0, cy: 0, pitch: -0.08, ground: true, jumps: 0, hp: 100, max: 100, ult: 0, cd: { q: 0, e: 0, gun: 0, sword: 0 }, line: null, freeT: 0, swings: 0, shootT: 0, castT: 0, fly: 0, dash: 0, slam: false, car: -1, seat: 0, spd: 0, slowT: 0, hist: [], anim: 0, model: null };
 const keys = new Set(), mouse = { fire: false };
 const bodycam = new BodyCam($('#cam canvas'));
 const send = m => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -161,7 +162,7 @@ function stepFalls(dt) {
   if (g.m.root.visible && g.pos.y < 48) { g.m.root.visible = false; fx.burst(g.pos, '#8a94ff', 90, 9, 0.4, 1.2); fx.light(g.pos, '#8a94ff', 90, 0.5); snd.play('chime'); caption('Somebody else moved.', 2.5, '???'); }
   if (falls.held) return; const gap = f.pos.distanceTo(me.pos);
   if (gap < 24 && !S.dead) { // close enough: the line goes to them and time slows
-    if (!falls.reach) { falls.reach = true; snd.play('whoosh'); caption('GOT YOU', 1.2); } me.line = null; me.lineCd = 1; me.lineEnd = f.pos; me.ground = false; me.freeT = 1; me.car = -1; me.vel.copy(f.pos).sub(me.pos).normalize().multiplyScalar(34); me.cy += Math.atan2(Math.sin(Math.atan2(me.pos.x - f.pos.x, me.pos.z - f.pos.z) - me.cy), Math.cos(Math.atan2(me.pos.x - f.pos.x, me.pos.z - f.pos.z) - me.cy)) * Math.min(1, dt * 7);
+    if (!falls.reach) { falls.reach = true; snd.play('whoosh'); caption('GOT YOU', 1.2); } me.line = null; me.lineCd = 1; me.lineEnd = f.pos; me.ground = false; me.freeT = 1; me.car = -1; me.seat = 0; me.vel.copy(f.pos).sub(me.pos).normalize().multiplyScalar(34); me.cy += Math.atan2(Math.sin(Math.atan2(me.pos.x - f.pos.x, me.pos.z - f.pos.z) - me.cy), Math.cos(Math.atan2(me.pos.x - f.pos.x, me.pos.z - f.pos.z) - me.cy)) * Math.min(1, dt * 7);
   }
   if (gap < 4 && !S.dead) { falls.held = true; falls.reach = false; me.vel.multiplyScalar(0.15); document.body.classList.add('cine'); fx.ring(me.pos, 6, '#ffb0c8', 0.9); snd.play('chime'); caption('I have got you. I have got you.', 4); finishRun(); }
   else if (f.pos.y < 0.5) { S.hurt = 1; snd.play('boom'); caption('No! Again. I can turn it back once more. GO!', 4, other()); setFalls(); }
@@ -267,7 +268,7 @@ function shoot(assist) {
   me.pitch += 0.003;
   send({ t: 'fx', k: 'shot', o: from.toArray(), d: aimPt.toArray() });
 }
-const pair = new Pair({ scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
+const pair = new Pair({ mine: () => id, hero: () => pick, scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
 const jobs = new Jobs({ scene, fx, snd, me, city, store, caption, love: () => story.d.who || 'wren', hero: () => pick, label: k => (k === 'other' ? other() : k === 'love' ? NAMES[story.d.who] || '' : NAMES[k]), reward: () => { me.ult = Math.min(100, me.ult + 35); pair.love = Math.min(100, pair.love + 40); } });
 function slash() {
   if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move) return; const G = big();
@@ -322,10 +323,12 @@ function jump() {
   me.ground = false;
 }
 function toggleCar() {
-  if (me.car >= 0) { const s = me.cy + Math.PI / 2; me.pos.x -= Math.sin(s) * -2.2; me.pos.z -= Math.cos(s) * -2.2; collide(city, me.pos, 0.45); send({ t: 'car', id: -1 }); me.car = -1; return; }
+  if (me.car >= 0) { const s = me.cy + Math.PI / 2; me.pos.x -= Math.sin(s) * -2.2; me.pos.z -= Math.cos(s) * -2.2; collide(city, me.pos, 0.45); send({ t: 'car', id: -1 }); me.car = -1; me.seat = 0; return; }
   const c = nearCar(); if (c) send({ t: 'car', id: c.id });
 }
-const nearCar = () => { let b = null, d = 4.5; if (space?.on || big() > 1) return null; for (const c of cars.values()) { const q = Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z); if (!c.driver && q < d && me.pos.y < 2) { d = q; b = c; } } return b; };
+const nearCar = () => { let b = null, d = 4.5; if (space?.on || big() > 1) return null; for (const c of cars.values()) { const q = Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z); if ((!c.driver || room4(c)) && q < d && me.pos.y < 2) { d = q; b = c; } } return b; };
+const room4 = c => { const p = people.get(c.driver); return !!p && p.id !== id && c.riders.length < SEATS.length && (!S.room.versus || p.crew === S.crew); };
+const rideWith = c => (c?.driver ? people.get(c.driver)?.name || 'a friend' : '');
 
 function dropLine(kick) { if (!me.line) return; me.line = null; me.lineCd = 0.22; me.freeT = 1.6; if (kick) { letGo(me.vel); snd.play('whoosh', 0.3); } }
 // Arms while swinging: one hand on the line, the other thrown back.
@@ -341,8 +344,11 @@ function stepMe(dt) {
   if (S.dead) { me.line = null; me.vel.multiplyScalar(0.9); return; }
   if (B && S.game === 'ink') { if (pen.body(B)) { for (const k of ['q', 'e', 'r', 'sword']) bodycam.take(k); B.turn = 0; B.fire = B.run = false; } else bodycam.take('e'); } else if (pen.hand) pen.body(null);
   if (B) { me.cy -= B.turn * 2.1 * dt; me.pitch += (-0.06 - me.pitch) * dt; for (const k of ['q', 'e', 'r']) if (bodycam.take(k)) cast(k, true); if (bodycam.take('sword')) slash(); if (bodycam.take('jump')) jump(); }
-  if (!busy && me.car < 0) { if (pen.on) { } else if (mouse.fire) shoot(touch); else if (B?.fire) shoot(true); }
+  if (!busy && (me.car < 0 || me.seat)) { if (pen.on) { } else if (mouse.fire) shoot(touch); else if (B?.fire) shoot(true); }
 
+  if (me.car >= 0 && me.seat) { // holding on: the driver steers, you shoot
+    const c = cars.get(me.car), p = c && seatAt({ x: c.pos.x, z: c.pos.z, yaw: c.yaw }, me.seat - 1); if (p) me.pos.set(p.x, p.y, p.z); me.vel.set(0, 0, 0); me.yaw = me.cy; me.ground = true; me.anim = ANIM.idle | (me.shootT > 0 ? ANIM.SHOOT : 0); return;
+  }
   if (me.car >= 0) {
     const c = cars.get(me.car), f = busy ? 0 : clamp((keys.has('KeyW') || B?.run ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) - pad.y * 1.3, -1, 1), st = busy ? 0 : (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0) - (B?.turn || 0) - pad.x;
     me.spd += f * (me.spd * f < 0 ? 46 : 20) * dt; me.spd *= Math.exp(-(keys.has('Space') ? 2.4 : 0.45) * dt); me.spd = clamp(me.spd, -12, 40);
@@ -453,14 +459,17 @@ function leave() {
   story.end(); story.dropMemorial(); S.phone = false; $('#phone').hidden = true; $('#log').replaceChildren(); $('#feed').replaceChildren(); capT = 0; $('#caption').classList.remove('on');
   const s = ws; ws = null; s?.close(); voice?.close(); voice = null;
   for (const p of people.values()) if (p.id !== id) { p.model?.dispose(); space?.drop(p); } for (const m of mobs.values()) m.dispose();
-  people.clear(); mobs.clear(); S.playing = S.dead = S.menu = false; S.rift = null; $('#dead').hidden = true; me.car = -1; mouse.fire = false; keys.clear();
+  people.clear(); mobs.clear(); S.playing = S.dead = S.menu = false; S.rift = null; $('#dead').hidden = true; me.car = -1; me.seat = 0; snd.duck(false); mouse.fire = false; keys.clear();
   document.exitPointerLock?.(); $('#hud').hidden = $('#menu').hidden = true; $('#lobby').hidden = false; $('#msg').textContent = ''; $('#nums').replaceChildren(); showHero();
 }
 function syncCars(list) {
   for (const c of list) {
     let o = cars.get(c.id); if (!o) { o = { id: c.id, pos: V(), mesh: carMesh(c.c) }; cars.set(c.id, o); scene.add(o.mesh); }
-    o.driver = c.driver; if (c.driver !== id || me.car !== c.id) { o.pos.set(c.x, 0, c.z); o.yaw = c.yaw; }
-    if (c.driver === id && me.car !== c.id) { me.car = c.id; me.pos.set(c.x, 0, c.z); me.yaw = c.yaw; me.spd = 0; snd.play('whoosh', 0.6); jobs.note('car'); }
+    o.driver = c.driver; o.riders = c.riders || []; if (c.driver !== id || me.car !== c.id) { o.pos.set(c.x, 0, c.z); o.yaw = c.yaw; }
+    const sit = o.riders.indexOf(id) + 1; if (sit) { if (me.car !== c.id) { snd.play('whoosh', 0.6); jobs.note('car'); caption(touch ? 'Hold the target to shoot' : 'Click to shoot. G to get off', 3); } me.car = c.id; me.seat = sit; continue; }
+    if (c.driver === id && me.car === c.id && me.seat) { me.seat = 0; me.spd = 0; me.pos.set(o.pos.x, 0, o.pos.z); me.yaw = me.cy = o.yaw; caption('Nobody is driving. You are driving!', 3); }
+    if (c.driver !== id && me.car === c.id) { me.car = -1; me.seat = 0; }
+    if (c.driver === id && me.car !== c.id) { me.seat = 0; me.car = c.id; me.pos.set(c.x, 0, c.z); me.yaw = c.yaw; me.spd = 0; snd.play('whoosh', 0.6); jobs.note('car'); }
   }
 }
 const SNAPS = { r: 'rival', h: 'husk', l: 'lancer', w: 'warden', a: 'ally', d: 'dart', g: 'gunship', m: 'mother' };
@@ -478,7 +487,7 @@ function on(m) {
     case 'welcome': {
       if (Waiting.on) Waiting.hide();
       id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; S.game = m.game || ''; if (!S.game) story.enter(); me.max = me.hp = HEROES[pick].hp * LIFE;
-      S.gagT = 35; S.idle = 0; voice = new Voice(send, pick, $('#change').checked); syncCars(m.cars); $('#lobby').hidden = true; $('#phone').hidden = true; S.phone = false; $('#hud').append($('#cam')); $('#hud').hidden = false; document.documentElement.style.setProperty('--hero', heroColor(pick)); buildPowers();
+      S.gagT = 35; S.idle = 0; voice = new Voice(send, pick, $('#change').checked, { loud: +$('#pals').value, lost: k => note(`Voice cannot reach ${people.get(k)?.name || 'a friend'}. One of you is on a network that blocks calls. Try other Wi-Fi or mobile data.`) }); syncCars(m.cars); $('#lobby').hidden = true; $('#phone').hidden = true; S.phone = false; $('#hud').append($('#cam')); $('#hud').hidden = false; document.documentElement.style.setProperty('--hero', heroColor(pick)); buildPowers();
       $('#mcode').textContent = m.kind === 'solo' ? '(solo)' : m.code; $('#invite-row').hidden = m.kind === 'solo'; $('#switch').hidden = m.kind === 'solo' || !!S.game || (m.versus && m.kind === 'world');
       if (S.game) startGame(S.game); else if (S.run) { story.end(); beginRun(); } else caption(snd.announce('enter'), 4); if (m.kind === 'friends') note('City code ' + m.code + (touch ? (m.kind === 'friends' && $('#code').value.trim().toUpperCase() !== m.code ? '. Tap Invite to send it.' : '.') : '. Press Tab to copy the invite link.')); note(touch ? 'The menu shows what every button does.' : 'Tab shows all controls. V says something heroic.');
       lock(); return;
@@ -533,10 +542,11 @@ function on(m) {
     }
     case 'slam': { const o = mobs.get(m.id), p = V(...m.at); if (o) o.act = 0; if (!S.metBoss && !S.game) { S.metBoss = true; gag('boss'); } fx.warn(p, m.r, m.fly); snd.play('horn', hear(p) * 0.4); fx.after(m.fly, () => { fx.boom(p, 6, '#ff4a22'); fx.ring(p, m.r + 2, '#ff8a4a'); snd.play('boom', hear(p)); fx.shake = Math.max(fx.shake, hear(p)); for (let i = 0; i < 10; i++) fx.spike(p.clone().add(V((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10)), 1.5 + Math.random() * 1.5, 0.6); }); return; }
     case 'hurt': if (m.id === id) { snd.play('hurt'); S.hurt = 1; fx.shake = Math.max(fx.shake, 0.4); if (me.hp - m.d < me.max * 0.25 && me.hp - m.d > 0) { const l = snd.announce('low', 14); if (l) caption(l, 2); } } else { const p = people.get(m.id); if (p?.pos) { fx.burst(tmp.copy(p.pos).setY(p.pos.y + 1.2), '#ff8a6a', 8, 4, 0.2, 0.3); if (m.by === id) { number(tmp, m.d); cross(); snd.play('hit', 0.6); } } } return;
-    case 'down': feed(`${people.get(m.id)?.name ?? 'Someone'} was taken down by ${m.by}`); if (space?.on) { const q = m.id === id ? me.pos : people.get(m.id)?.pos; if (q) space.blast(q.clone(), 'dart'); } if (m.id === id) { S.dead = true; S.streak = 0; me.car = -1; me.fly = 0; me.slam = false; $('#dead').hidden = false; caption(snd.announce('down'), 3); if (S.run?.type === 'cup') { const h = ladder()[S.run.i]; bubble([...mobs.keys()][0], RIVALS[h][2]); } setTimeout(() => S.dead && gag('death', 0.75), 1500); setTimeout(() => { if (S.dead) $('#again').focus(); }, 300); } else { const p = people.get(m.id); if (p?.pos) fx.boom(p.pos.clone(), 2.5, '#ff6a4a'); if (m.by === people.get(id)?.name) streak(); } return;
+    case 'down': feed(`${people.get(m.id)?.name ?? 'Someone'} was taken down by ${m.by}`); if (space?.on) { const q = m.id === id ? me.pos : people.get(m.id)?.pos; if (q) space.blast(q.clone(), 'dart'); } if (m.id === id) { S.dead = true; S.streak = 0; me.car = -1; me.seat = 0; me.fly = 0; me.slam = false; $('#dead').hidden = false; caption(snd.announce('down'), 3); if (S.run?.type === 'cup') { const h = ladder()[S.run.i]; bubble([...mobs.keys()][0], RIVALS[h][2]); } setTimeout(() => S.dead && gag('death', 0.75), 1500); setTimeout(() => { if (S.dead) $('#again').focus(); }, 300); } else { const p = people.get(m.id); if (p?.pos) fx.boom(p.pos.clone(), 2.5, '#ff6a4a'); if (m.by === people.get(id)?.name) streak(); } return;
     case 'spawn': me.pos.set(...m.at); me.vel.set(0, 0, 0); if (space?.on) space.home(m.at); me.hist = []; S.dead = false; $('#dead').hidden = true; if (S.run?.type === 'cup' || S.run?.type === 'two') me.pos.set(0, 0, 30); lock(); return;
     case 'push': me.vel.x += m.k[0] || 0; me.vel.y += m.k[1] || 0; me.vel.z += m.k[2] || 0; me.ground = false; return;
     case 'cars': syncCars(m.cars); return;
+    case 'road': { const [a, b] = ROAD[m.n % ROAD.length], say_ = (k, s) => { const p = people.get(k); if (!p || !S.playing) return; bubble(k, s); if (k === id || (p.pos && hear(p.pos) > 0.5)) snd.as(p.hero, s); }; say_(m.a, a); setTimeout(() => say_(m.b, b), 2300); return; }
     case 'note': feed(m.s); return;
     case 'chat': { const p = el('p'), b = el('b', m.name + (m.only ? ' (crew)' : '') + ': '); b.style.color = CREWS[m.crew].color; p.append(b, m.s); say(p); bubble(m.id, m.s); const h = people.get(m.id)?.hero; if (h) snd.as(h, m.s); return; }
     case 'sig': voice?.signal(m.from, m.d); return;
@@ -562,6 +572,9 @@ function caption(s, sec, who) { if (!s) return; $('#caption').replaceChildren(..
 function fade(node, box, max, ms) { box.append(node); while (box.children.length > max) box.firstChild.remove(); setTimeout(() => node.remove(), ms); }
 const feed = s => fade(el('div', s), $('#feed'), 5, 6000), say = p => fade(p, $('#log'), 7, 16000), note = s => say(el('p', s));
 function number(p, n) { const v = p.clone().project(camera); if (v.z > 1 || $('#nums').children.length > 40) return; const b = el('b', n, n >= 40 || n === 19 ? 'crit' : ''); b.style.left = (v.x + 1) / 2 * innerWidth + (Math.random() - 0.5) * 40 + 'px'; b.style.top = (1 - v.y) / 2 * innerHeight + 'px'; $('#nums').append(b); b.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(-46px)', opacity: 0 }], { duration: 750, easing: 'ease-out' }).onfinish = () => b.remove(); }
+// Friends who are speaking: their names light up and the game gets quieter.
+let palT = 0;
+function pals(dt) { if ((palT -= dt) > 0) return; palT = 0.12; const on = voice?.talking() || []; snd.duck(on.length); const s = on.join(), box = $('#talkers'); if (box.dataset.s !== s) { box.dataset.s = s; box.replaceChildren(...on.slice(0, 4).map(k => el('span', people.get(k)?.name || 'Friend'))); } }
 let crossT = 0; const cross = () => { crossT = 0.1; };
 const kit = k => (space?.on ? SHIPKIT[k] : { n: HEROES[pick][k].n, cd: HEROES[pick][k].cd, icon: KIT[pick][k] });
 function buildPowers() { $('#powers').replaceChildren(...['q', 'e', 'r'].map(k => { const d = el('div', undefined, 'pw ' + k); d.append(el('u'), icon(kit(k).icon), el('b', k.toUpperCase()), el('em', kit(k).n)); return d; })); }
@@ -576,7 +589,7 @@ function drawMap() {
 }
 const put = (e, s) => { if (e.textContent !== s) e.textContent = s; };
 function hud(dt) {
-  drawMap(); capT -= dt; if (capT < 0) $('#caption').classList.remove('on'); crossT -= dt; $('#cross').classList.toggle('hit', crossT > 0); $('#cross').hidden = me.car >= 0;
+  drawMap(); capT -= dt; if (capT < 0) $('#caption').classList.remove('on'); crossT -= dt; $('#cross').classList.toggle('hit', crossT > 0); $('#cross').hidden = me.car >= 0 && !me.seat; pals(dt);
   put($('#hpn'), String(Math.max(0, me.hp))); const f = me.hp / me.max; $('#hp').classList.toggle('low', f < 0.3); $('#hp s').style.transform = `scaleX(${clamp(f, 0, 1)})`;
   S.hurt = Math.max(0, (S.hurt || 0) - dt * 2); $('#hurt').style.opacity = Math.max(S.hurt * 0.6, f < 0.3 ? 0.25 : 0);
   const pw = $('#powers').children; ['q', 'e', 'r'].forEach((k, i) => { const v = k === 'r' ? me.ult / 100 : 1 - me.cd[k] / kit(k).cd; pw[i].firstChild.style.transform = `scaleY(${v})`; pw[i].classList.toggle('off', v < 1); pw[i].classList.toggle('ready', k === 'r' && v >= 1); });
@@ -585,15 +598,15 @@ function hud(dt) {
   put($('#score'), ''); if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)));
   $('#boss').hidden = !S.boss; if (S.boss) put($('#boss b'), S.game === 'ink' ? 'The Copycat' : S.boss.kind === 'rival' ? (S.run?.type === 'two' ? other() : HEROES[S.boss.hero].name) : S.boss.kind === 'mother' ? 'Head Office' : S.game ? 'Siege Warden' : 'The Warden'); if (S.boss) $('#boss s').style.transform = `scaleX(${clamp(S.boss.hp / S.boss.max, 0, 1)})`;
   $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.keep.value = S.game === 'ink' && !S.dead ? 1 : 0; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
-  if (touch) thumbHud(); else put($('#prompt'), fallen() ? 'Hold Z to bring them back' : me.car >= 0 ? 'G to get out' : nearCar() ? 'G to drive' : !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Shift to swing' : ''); put($('#mic'), (voice?.on ? 'Mic on' : 'Mic off') + (touch ? '' : ' (T)')); $('#mic').classList.toggle('on', !!voice?.on); $('#talk').hidden = S.room.kind === 'solo';
+  if (touch) thumbHud(); else put($('#prompt'), fallen() ? 'Hold Z to bring them back' : me.car >= 0 ? (me.seat ? 'G to get off' : 'G to get out') : nearCar() ? (rideWith(nearCar()) ? 'G to ride with ' + rideWith(nearCar()) : 'G to drive') : !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Shift to swing' : ''); put($('#mic'), (voice?.on ? 'Mic on' : 'Mic off') + (touch ? '' : ' (T)')); $('#mic').classList.toggle('on', !!voice?.on); $('#talk').hidden = S.room.kind === 'solo';
   { const L = $('#lock'), o = space?.on && !S.dead && space.lock; L.hidden = !o; if (o) { const v = tmp.copy(o.pos).project(camera), s = clamp(o.rad * innerHeight / (o.pos.distanceTo(camera.position) * 1.1), 22, innerHeight * 0.6); L.style.left = (v.x + 1) * 50 + '%'; L.style.top = (1 - v.y) * 50 + '%'; L.style.width = L.style.height = s + 'px'; L.style.margin = -s / 2 + 'px'; } }
   const mk = $('#mark'), T = S.game ? (arcade.warp.busy ? null : gameMark()) : story.target || runTarget() || (S.rift && { x: S.rift.x, y: 11, z: S.rift.z }) || jobs.target; if (T) { const up = S.game ? S.game !== 'war' : story.target || falls || lights.length, d = up ? tmp2.copy(T).distanceTo(me.pos) : Math.hypot(T.x - me.pos.x, T.z - me.pos.z), v = tmp.set(T.x, T.y + 1, T.z).project(camera), behind = v.z > 1; mk.hidden = d < (up ? 4 : 22); let x = behind ? -v.x : v.x; x = behind ? (Math.sign(x) || 1) * 0.92 : clamp(x, -0.92, 0.92); mk.style.left = (x + 1) * 50 + '%'; mk.style.top = clamp((1 - (behind ? 0 : v.y)) * 50, 14, 78) + '%'; put(mk, Math.round(d) + ' m'); } else mk.hidden = true;
 }
 // What the button at the bottom does depends on where you stand.
 let ctx = '';
 function thumbHud() {
-  const near = me.car < 0 && nearCar(), s = /Hold Z/.test(story.objective || '') ? 'Hold to mourn' : fallen() ? 'Hold to bring them back' : me.car >= 0 ? 'Get out' : near ? 'Drive' : ''; ctx = s.startsWith('Hold') ? 'kneel' : 'car';
-  $('#ctx').hidden = !s; if (s) put($('#ctx'), s); put($('#prompt'), !s && !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Swing' : ''); document.body.classList.toggle('driving', me.car >= 0);
+  const near = me.car < 0 && nearCar(), s = /Hold Z/.test(story.objective || '') ? 'Hold to mourn' : fallen() ? 'Hold to bring them back' : me.car >= 0 ? (me.seat ? 'Get off' : 'Get out') : near ? (rideWith(near) ? 'Ride with ' + rideWith(near) : 'Drive') : ''; ctx = s.startsWith('Hold') ? 'kneel' : 'car';
+  $('#ctx').hidden = !s; if (s) put($('#ctx'), s); put($('#prompt'), !s && !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Swing' : ''); document.body.classList.toggle('driving', me.car >= 0 && !me.seat);
   const solo = S.room.kind === 'solo'; $('#chatbtn').style.display = $('#mic').style.display = solo ? 'none' : ''; $('#invitebtn').style.display = S.room.kind === 'friends' && people.size < 2 ? '' : 'none';
 }
 const turn = (dx, dy) => { me.cy -= dx; me.pitch = clamp(me.pitch - dy, -1.35, 1.3); mouse.recent = true; clearTimeout(mt); mt = setTimeout(() => { mouse.recent = false; }, 1200); };
@@ -660,7 +673,8 @@ $('#sens').value = store.get('sens', 1); $('#sens').oninput = e => store.set('se
 $('#narr').checked = snd.voiceOn; $('#narr').onchange = e => { snd.voiceOn = e.target.checked; store.set('narr', e.target.checked ? '1' : '0'); if (!snd.voiceOn) speechSynthesis.cancel(); };
 $('#look').value = look; $('#look').onchange = e => { look = e.target.value; store.set('look', look); resize(); };
 $('#jokes').checked = store.get('jokes', '1') === '1'; $('#jokes').onchange = e => store.set('jokes', e.target.checked ? '1' : '0');
-$('#change').checked = store.get('change', '1') === '1'; $('#change').onchange = e => { store.set('change', e.target.checked ? '1' : '0'); voice?.setChange(e.target.checked).catch(() => note('The voice changer could not start.')); };
+$('#pals').value = store.get('pals', 1.5); $('#pals').oninput = e => { store.set('pals', e.target.value); voice?.setLoud(+e.target.value); };
+$('#change').checked = store.get('herovoice', '0') === '1'; $('#change').onchange = e => { store.set('herovoice', e.target.checked ? '1' : '0'); voice?.setChange(e.target.checked).catch(() => note('The voice changer could not start.')); };
 document.querySelectorAll('.booth').forEach(b => { b.onclick = async () => { const was = b.textContent; b.disabled = true; try { await booth(pick, s => put(b, s)); } catch (e) { put(b, e.name === 'NotAllowedError' ? 'Allow the microphone first' : e.name === 'NotFoundError' ? 'No microphone found' : 'Could not record'); await new Promise(r => setTimeout(r, 2500)); } put(b, was); b.disabled = false; }; });
 $('#storygo').onclick = () => { store.set('hero', pick); const [a, b] = $('#chapter').value.split(':'); startRun(a === '2' ? 'two' : 'story', +b); }; $('#cupgo').onclick = () => startRun('cup', progress.cup); $('#origin').onclick = async () => { snd.start(); if (await film(INTRO(pick))) await page(ORIGINS[pick], { title: HEROES[pick].name + ': origin', last: 'Close' }); };
 function drawModes() {
@@ -755,12 +769,12 @@ function tick(dt) {
   } else if (S.playing) {
     S.gagT -= dt; stepRun(dt); { const still = me.vel.lengthSq() < 0.1 && !mouse.fire && !mouse.recent && me.car < 0 && !S.chat && !bodycam.on; S.idle = still ? S.idle + dt : 0; if (S.idle > 28) { S.idle = 0; gag('idle'); } if (me.car >= 0) { me.drive = (me.drive || 0) + dt; if (me.drive > 14) { me.drive = -400; gag('car'); } } }
     { const k = S.menu ? 1 : pen.slow ? 0.25 : falls?.reach ? 0.4 : falls?.held ? 0.7 : S.game ? 1 : story.update(dt, t); flow += (k - flow) * Math.min(1, real * 8); } world.ambient(fx, me.pos);
-    stepMe(dt); pair.step(dt, t); const G = big(); me.model.root.scale.setScalar(G); me.model.root.position.copy(me.pos); me.model.root.rotation.y = me.yaw; me.model.root.rotation.x = 0; me.lean = (me.lean || 0) + ((me.line ? clamp(me.vel.y * -0.018, -0.45, 0.45) : 0) - (me.lean || 0)) * Math.min(1, dt * 7); me.model.root.rotation.order = 'YXZ'; me.model.root.rotation.x = me.lean; me.model.root.visible = story.busy || !(me.cd3 < 1.1 * G);
+    stepMe(dt); pair.step(dt, t); const G = big(); me.model.root.scale.setScalar(me.car >= 0 && !me.seat ? 0.68 : G); me.model.root.position.copy(me.pos); me.model.root.rotation.y = me.yaw; me.model.root.rotation.x = 0; me.lean = (me.lean || 0) + ((me.line ? clamp(me.vel.y * -0.018, -0.45, 0.45) : 0) - (me.lean || 0)) * Math.min(1, dt * 7); me.model.root.rotation.order = 'YXZ'; me.model.root.rotation.x = me.lean; me.model.root.visible = story.busy || !(me.cd3 < 1.1 * G);
     const L = bodycam.live, roped = me.line || falls?.reach, arms = roped ? lineArms(me.yaw, me.pos, me.lineEnd) : me.car < 0 ? L?.arms : null; me.model.update(dt, t, { anim: me.anim, pitch: me.pitch, speed: me.car >= 0 ? 0 : Math.hypot(me.vel.x, me.vel.z), arms, hand: pair.hand }); me.model.root.updateMatrixWorld(true); drawRope(id, pick, me.model, roped && me.lineEnd);
     if (S.dead) { me.model.root.rotation.x = 1.45; me.model.root.position.y += 0.25; }
     for (const p of people.values()) {
       if (p.id === id || !p.pos || !p.model) continue; const k = 1 - Math.exp(-13 * dt), before = tmp.copy(p.pos); p.pos.lerp(p.tgt, k); p.spd = (p.spd || 0) * 0.85 + before.distanceTo(p.pos) / dt * 0.15; p.yaw = (p.yaw || 0) + Math.atan2(Math.sin(p.tyaw - (p.yaw || 0)), Math.cos(p.tyaw - (p.yaw || 0))) * k;
-      const r = p.model.root; r.scale.setScalar(G); r.position.copy(p.pos); r.rotation.set(p.hp > 0 ? 0 : 1.45, p.yaw, 0, 'YXZ'); p.model.rig.detail(p.pos.distanceTo(camera.position)); p.model.update(dt, t, { anim: p.anim || 0, pitch: p.pitch || 0, speed: p.car >= 0 ? 0 : p.spd, arms: p.arms }); if (p.line || ropes.has(p.id)) { r.updateMatrixWorld(true); drawRope(p.id, p.hero, p.model, p.hp > 0 && p.anim & ANIM.LINE ? p.line : null); } voice?.volume(p.id, p.crew === S.crew, p.pos.distanceTo(me.pos)); const c = cars.get(p.car); if (c) { c.pos.copy(p.pos); c.yaw = p.yaw; }
+      const r = p.model.root; r.scale.setScalar(p.car >= 0 && cars.get(p.car)?.driver === p.id ? 0.68 : G); r.position.copy(p.pos); r.rotation.set(p.hp > 0 ? 0 : 1.45, p.yaw, 0, 'YXZ'); p.model.rig.detail(p.pos.distanceTo(camera.position)); p.model.update(dt, t, { anim: p.anim || 0, pitch: p.pitch || 0, speed: p.car >= 0 ? 0 : p.spd, arms: p.arms }); if (p.line || ropes.has(p.id)) { r.updateMatrixWorld(true); drawRope(p.id, p.hero, p.model, p.hp > 0 && p.anim & ANIM.LINE ? p.line : null); } voice?.volume(p.id, !S.room.versus || p.crew === S.crew, p.pos.distanceTo(me.pos)); const c = cars.get(p.car); if (c?.driver === p.id) { c.pos.copy(p.pos); c.yaw = p.yaw; } else if (c && c.riders.includes(p.id)) { const q = seatAt({ x: c.pos.x, z: c.pos.z, yaw: c.yaw }, c.riders.indexOf(p.id)); r.position.set(q.x, q.y, q.z); }
     }
     for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); }
     for (const c of cars.values()) { c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.yaw; }
