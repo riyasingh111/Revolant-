@@ -75,9 +75,11 @@ By default only this computer can connect. To play over the internet, put the fo
 
 ## The realistic look
 
-- `tools/sculpt.mjs` carves every body, face and hand from mathematical shapes and writes them to `public/models`. Run `node tools/sculpt.mjs` to rebuild all of them (about 8 seconds), or add names such as `head-wren` for a few.
+- `tools/sculpt.mjs` carves every body and hand from mathematical shapes and writes them to `public/models`. Run `node tools/sculpt.mjs` to rebuild all of them, or add names such as `body-m` for a few.
+- `tools/heads.mjs` shapes the 13 heads from the MakeHuman base mesh: `node tools/heads.mjs path/to/base.obj`. `tools/skins.ps1` cuts the face out of scanned skins and writes `public/skins`.
 - `flesh.js` puts those bodies on the characters: skin, eyes, hair, cloth, expressions and blinking. `surface.js` holds the grain of every surface. Knit, leather, metal, brick, asphalt and concrete are scans of real materials in `public/scans`; skin, hex mesh and rock are computed.
 - The scans come from [ambientCG](https://ambientcg.com) (Fabric085, Leather026, Leather037, Metal049A, Metal063, Bricks105, Asphalt033, Concrete048), licensed under Creative Commons CC0 1.0. `tools/scans.ps1` makes the small versions from the originals.
+- The base head comes from [MakeHuman](https://static.makehumancommunity.org) and the skins from its community asset packs Skins 01 and Skins 02 (by callharvey3d, mindfront, cutoff3d, jartur69, onlytheghosts and toigo). Both are CC0 1.0. The characters are invented; they are not portraits of real people.
 - `street.js` has the cars, trees and passers-by; `world.js` the buildings, road and sky; `air.js` the contact shadows, wet-road reflections, haze and lens focus.
 - Tab, then Art style, switches between Realistic and Comic ink. Graphics: Fast turns off contact shadows and reflections on slower computers.
 

@@ -103,43 +103,6 @@ function bodyWeights(f, x0, y, z) {
   const l = b * leg; add(T, l * (1 - kn) * (0.5 + 0.5 * side)); add(R ? 12 : 10, l * (1 - kn) * (0.5 - 0.5 * side)); add(T + 1, l * kn); const r = b * (1 - leg); add(0, r * (1 - sp)); add(1, r * sp * (1 - nk)); add(2, r * sp * nk); return W;
 }
 
-// ---------- Heads. Origin between the ears, facing -z. ----------
-const HEADS = {
-  tidewire: { fem: 1, nose: 1.05, lip: 1.25, cheek: 1.1 }, cinderjack: { jaw: 1.12, brow: 1.2, nose: 1.15, lip: 1.3 }, lumoth: { fem: 1, eye: 1.08, lip: 1.15, nose: 0.92 }, basalt: { jaw: 1.25, brow: 1.5, nose: 1.2, lip: 0.8 },
-  vex: { jaw: 0.94, nose: 0.95, cheek: 1.25, lip: 0.85, long: 1.03 }, galewright: { fem: 1, cheek: 1.25, nose: 1.05, lip: 0.9, age: 0.5 }, manyfold: { jaw: 0.94, cheek: 1.12, lip: 1.05, nose: 0.93, eye: 1.05 },
-  wren: { fem: 1, lip: 1.1, nose: 0.92 }, idris: { jaw: 1.05, nose: 1.12, lip: 1.25 }, mika: { fem: 1, cheek: 1.12, lip: 1.15, eye: 1.05 }, nan: { fem: 1, age: 1, cheek: 0.9, nose: 1.08, lip: 0.8 }, pip: { child: 1, eye: 1.16, nose: 0.72, lip: 1, jaw: 0.86, cheek: 0.7 },
-  registrar: { jaw: 0.88, long: 1.05, cheek: 1.35, nose: 0.85, lip: 0.7, eye: 1.1 },
-};
-export const EYE = { x: 0.0315, y: 0.01, z: -0.0765, r: 0.0148 };
-function headField(o) {
-  const { fem = 0, child = 0, jaw = 1, brow = 1, nose = 1, lip = 1, cheek = 1, age = 0, eye = 1, long = 1 } = o, soft = max(fem, child), ex = EYE.x, ey = EYE.y, ez = EYE.z, er = EYE.r * eye;
-  return (x0, y0, z) => {
-    const x = abs(x0), y = y0 > 0 ? y0 : y0 / long;
-    let d = ell(x, y, z, 0, 0.048, 0.012, 0.0785, 0.086, 0.097); d = U(d, ell(x, y, z, 0, -0.008, -0.022, 0.0605, 0.088, 0.069), 0.03);
-    d = U(d, cone(x, y, z, 0.0465 * jaw, -0.042, 0.004, 0.015 * jaw, -0.093, -0.06, 0.019, 0.014), 0.028); d = U(d, ell(x, y, z, 0, -0.094, -0.066, 0.02 * jaw, 0.0155 + 0.003 * (1 - soft), 0.0175), 0.022); // jaw, chin
-    d = U(d, ell(x, y, z, 0.046, -0.015, -0.055, 0.02, 0.0165, 0.02 * cheek), 0.026); d = U(d, ell(x, y, z, 0.034, -0.042, -0.053, 0.019, 0.022, 0.02), 0.03); // cheekbone, cheek
-    d = U(d, cone(x, y, z, 0.004, 0.032, -0.0855, 0.05, 0.034, -0.0615, 0.0085 + 0.0025 * brow * (1 - 0.7 * soft), 0.0075), 0.02); // brow ridge
-    d = X(d, ell(x, y, z, ex + 0.001, ey + 0.0005, -0.1, 0.0195, 0.0145, 0.0155), 0.017); // eye socket
-    // nose
-    const nw = nose * (1 - 0.1 * soft); d = U(d, cone(x, y, z, 0, 0.026, -0.084, 0, -0.018, -0.103 - 0.004 * nose, 0.0068 * nw, 0.0088 * nw), 0.017); d = U(d, ball(x, y, z, 0, -0.0225, -0.1065 - 0.004 * nose, 0.0096 * nw), 0.01); d = U(d, ell(x, y, z, 0.0112 * nw, -0.0262, -0.0975, 0.0062 * nw, 0.0068, 0.0095), 0.0085);
-    d = X(d, ell(x, y, z, 0.0056 * nw, -0.0335, -0.1045, 0.003 * nw, 0.0042, 0.0048), 0.0025);
-    // mouth: a gentle mound, two lips and the line between them
-    d = U(d, ell(x, y, z, 0, -0.057, -0.063, 0.031, 0.026, 0.0275), 0.018); const my = -0.0565 + 1.6 * x * x - 0.0009 * exp(-((x / 0.005) ** 2)), mz = -0.0925 + 13 * x * x;
-    const up = ell(x, y, z, 0.0055, my + 0.004 - 0.09 * x, mz + 0.0025, 0.0185, 0.0043 * lip, 0.0062 * sqrt(lip)), lo = ell(x, y, z, 0.0, my - 0.0056, mz + 0.0025, 0.0185, 0.0052 * lip, 0.0068 * sqrt(lip)); d = U(d, up, 0.0035); d = U(d, lo, 0.0035);
-    d = X(d, max(hypot((y - my) * 1.0, (z - mz + 0.002) * 0.3) - 0.0011, x - 0.0235), 0.002); d = X(d, cone(x, y, z, 0, -0.0375, -0.1045, 0, -0.047, -0.1005, 0.0022, 0.003), 0.005); d = X(d, ell(x, y, z, 0, -0.0745, -0.0985, 0.014, 0.0045, 0.005), 0.009);
-    // eyelids: a shell round the eyeball with an almond opening
-    const u = (x - ex) / (0.0148 * eye), v = y - ey - 0.0012 * u, ball_ = ball(x, y, z, ex, ey, ez, er); d = U(d, max(ball_ - 0.0024, z - ez + 0.001), 0.0055);
-    if (z < -0.06) d += 0.0013 * exp(-(((hypot((x - ex) * 0.86, (y - ey) * 1.02) - er * 0.84) / 0.0016) ** 2)) * step(ey + 0.003, ey + 0.008, y); // fold above the lid
-    const open = v > 0 ? 0.0062 * eye : 0.0052 * eye, alm = max((abs(v) - open * (1 - u * u)) * 0.8, z - ez + 0.004); d = X(d, max(alm, abs(u) - 1.05, -(ball_ + 0.0014)), 0.0014);
-    // ears
-    const q = 0.16, ax = x - 0.0765, ay = y - 0.0, az = z - 0.01, rx = ax * cos(q) - az * sin(q), rz = ax * sin(q) + az * cos(q), tz = rz + ay * 0.22; let e = ell(rx, ay, tz, 0.003, 0.002, 0.004, 0.0085, 0.031, 0.019); e = X(e, ell(rx, ay, tz, 0.0105, 0.005, 0.002, 0.0065, 0.022, 0.0125), 0.003); e = U(e, cone(rx, ay, tz, 0.006, 0.014, 0.008, 0.006, -0.012, 0.01, 0.0022, 0.0028), 0.004); e = U(e, ell(rx, ay, tz, 0.003, -0.027, -0.004, 0.0055, 0.0085, 0.0075), 0.006); d = U(d, e, 0.005);
-    if (age) { d += age * (0.0009 * exp(-(((y - 0.062) / 0.016) ** 2)) * sin(y * 620) * step(0.06, 0.03, x) + 0.0016 * exp(-(((x - 0.028 + (y + 0.045) * 0.5) / 0.0035) ** 2)) * step(-0.075, -0.06, y) * step(-0.02, -0.035, y) + 0.0009 * sin((y - 0.01) * 480 + x * 200) * exp(-(((x - 0.056) / 0.008) ** 2 + ((y - 0.01) / 0.012) ** 2))) * step(0, -0.05, z); }
-    // neck
-    let n = cone(x, y0, z, 0, -0.05, 0.022, 0, -0.2, 0.014, 0.0425 - 0.007 * soft, 0.047 - 0.007 * soft); n = U(n, cone(x, y0, z, 0.047, -0.035, 0.03, 0.012, -0.185, -0.028, 0.0095, 0.008), 0.016); if (!soft) n = U(n, ell(x, y0, z, 0, -0.128, -0.022, 0.009, 0.014, 0.0095), 0.03); n = max(n, -y0 - 0.19); return U(d, n, 0.022);
-  };
-}
-function headWeights(y) { const n = step(-0.075, -0.15, y); return new Map([[3, 1 - n], [2, n]].filter(e => e[1] > 0.004)); }
-
 // ---------- A right hand, half closed as if round a grip. Origin at the wrist, fingers down, palm towards -x. ----------
 function handField() {
   const fingers = [[-0.03, 0.074, 0.0088], [-0.0095, 0.08, 0.0092], [0.0115, 0.075, 0.0088], [0.031, 0.061, 0.0078]].map(([z, L, r]) => { // knuckle z, length, radius
@@ -163,10 +126,9 @@ function save(name, m, weigh) {
 }
 const JOBS = {
   body: o => { const f = bodyField(o), m = mesh(f, axis(-0.86, 0.86, 0.0125), axis(0.005, 1.66, 0.0125, [[0.45, 0.6, 0.0105]]), axis(-0.24, 0.2, 0.011)); return [m, (x, y, z) => bodyWeights(f, x, y, z)]; },
-  head: o => { const m = mesh(headField(o), axis(-0.1, 0.1, 0.0072, [[-0.05, 0.05, 0.0021]]), axis(-0.2, 0.145, 0.0078, [[-0.074, -0.03, 0.0021], [-0.004, 0.025, 0.0016]]), axis(-0.128, 0.122, 0.0074, [[-0.118, -0.078, 0.0023]])); return [m, (x, y) => headWeights(y)]; },
   hand: () => [mesh(handField(), axis(-0.075, 0.035, 0.0036), axis(-0.17, 0.045, 0.0038), axis(-0.075, 0.055, 0.0036)), () => new Map([[6, 1]])],
 };
-const ALL = [['body-m', 'body', {}], ['body-f', 'body', { fem: 1 }], ['body-mc', 'body', { civ: 1 }], ['body-fc', 'body', { fem: 1, civ: 1 }], ['hand', 'hand', {}], ...Object.entries(HEADS).map(([k, o]) => ['head-' + k, 'head', o])];
+const ALL = [['body-m', 'body', {}], ['body-f', 'body', { fem: 1 }], ['body-mc', 'body', { civ: 1 }], ['body-fc', 'body', { fem: 1, civ: 1 }], ['hand', 'hand', {}]];
 
 if (isMainThread) {
   fs.mkdirSync(OUT, { recursive: true }); const only = process.argv.slice(2), todo = ALL.filter(j => !only.length || only.some(o => j[0].startsWith(o))), t0 = Date.now();
