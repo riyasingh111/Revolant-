@@ -37,6 +37,9 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 - **Secret missions:** a stranger texts you, alone or with friends.
 - **Villains who switch:** some give up. Walk over and press G to take them on.
 - **Riding together:** friends climb on your car and shoot while you drive. Friends' voices are clearer, and the game gets quieter while they talk.
+- **Mom:** get badly hurt and your hero's mother turns up. She tells you off, feeds you and chases the villains with a slipper. Every hero's mother looks like them.
+- **Chores:** Mom wants the cow fed, the washing in, the bins out and the hens caught, and she wants it now.
+- **Crush or partner:** they walk past at the worst moment, and a partner brings a hot drink that heals you. Sometimes a villain runs off with them: stop him and get them back.
 - **Lucky star:** finishes one job or task when you are stuck. Every chapter has one free, everybody starts with one, and shops sell more.
 
 ## Controls

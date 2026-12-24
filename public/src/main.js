@@ -271,7 +271,7 @@ function shoot(assist) {
   me.pitch += 0.003;
   send({ t: 'fx', k: 'shot', o: from.toArray(), d: aimPt.toArray() });
 }
-const pair = new Pair({ mine: () => id, hero: () => pick, scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
+const pair = new Pair({ mine: () => id, hero: () => pick, scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && S.c?.k !== 'rescue' && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
 const jobs = new Jobs({ touch: () => touch, stars: () => town?.has('star') || 0, spend: () => { town.gear.star--; send({ t: 'star', job: 1 }); }, scene, fx, snd, me, city, store, caption, love: () => story.d.who || 'wren', hero: () => pick, label: k => (k === 'other' ? other() : k === 'love' ? NAMES[story.d.who] || '' : NAMES[k]), reward: () => { me.ult = Math.min(100, me.ult + 35); pair.love = Math.min(100, pair.love + 40); } });
 function slash() {
   if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move) return; const G = big();
@@ -445,7 +445,7 @@ function join(mode, extra, back) { // back: the code of a match to return to aft
   const dial = () => {
     const old = ws; ws = null; old?.close();
     const sock = ws = ALONE || (SERVER && solo) ? new LocalSocket() : new WebSocket(SERVER || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play');
-    sock.onopen = () => send({ t: 'join', mode, code, name: $('#name').value, hero: pick, crew: S.crew, versus: $('[name=rule]:checked').value === 'versus', traitor: $('[name=rule]:checked').value === 'traitor', purse: town.purse, realm: +$('#realm').value, ...extra });
+    sock.onopen = () => send({ t: 'join', mode, code, name: $('#name').value, hero: pick, crew: S.crew, versus: $('[name=rule]:checked').value === 'versus', traitor: $('[name=rule]:checked').value === 'traitor', purse: town.purse, ...crush(), realm: +$('#realm').value, ...extra });
     sock.onmessage = e => { if (sock === ws) on(JSON.parse(e.data)); };
     sock.onclose = () => {
       if (sock !== ws) return;
@@ -744,7 +744,9 @@ const rift = new THREE.Group(); { const a = new THREE.Mesh(new THREE.OctahedronG
 
 pen = new Pen({ scene, camera, fx, snd, me, S, send, caption, bubble, comic, store, people, mobs, small, calm, hear, aim: a => { aim(a); return aimPt.clone(); }, colour: k => heroColor(people.get(k)?.hero || pick), id: () => id, touch: () => touch });
 arcade = new Arcade({ pen, colour: k => heroColor(people.get(k)?.hero || pick), scene, camera, fx, snd, me, S, people, mobs, world, city, send, caption, card: (a, b) => realmCard(a, b), id: () => id, ink: on => { drawn = on; resize(); }, small, calm, store, space: () => space });
-town = new Town({ scene, fx, snd, me, S, mobs, people, world, store, send, caption, bubble, feed, hit, nextTarget, card: (a, b) => realmCard(a, b), faces: () => faces, id: () => id, arcade: () => arcade, quiet: () => !!story.phase, close: () => menu(false) });
+// Whoever you are with, or the one you blush about until you choose. After a loss, nobody.
+const crush = () => { const d = story.d; if (d.who) return d.state === 'alive' ? { love: d.who, dating: 1 } : {}; let k = store.get('crush', ''); if (!PEOPLE[k]) { const all = Object.keys(PEOPLE); k = all[Math.floor(Math.random() * all.length)]; store.set('crush', k); } return { love: k }; };
+town = new Town({ beside: () => pair.on, city, pick: () => pick, scene, fx, snd, me, S, mobs, people, world, store, send, caption, bubble, feed, hit, nextTarget, card: (a, b) => realmCard(a, b), faces: () => faces, id: () => id, arcade: () => arcade, quiet: () => !!story.phase, close: () => menu(false) });
 
 // ---------- Loop ----------
 let last = performance.now(), sendT = 0, flow = 1;
