@@ -1,6 +1,7 @@
 // Rooms, enemies and damage. The server runs this for everyone; without a server the browser runs it for solo play.
 import { makeCity, indexCity, collide, groundAt, streetSpot, HEROES, CREWS, LIFE, SPACE } from './shared.js';
 import { RULES, FOES } from './games.js';
+import { SEATS, seatAt } from './road.js';
 
 const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15, VERSUS_GOAL = 25; // KEEP: how long an empty friends' city waits, in ms
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
@@ -20,8 +21,8 @@ const MOBS = {
 
 export class Room {
   constructor(code, kind, versus, game = '') {
-    Object.assign(this, { code, kind, versus, players: new Map(), mobs: new Map(), wave: 0, phase: 'calm', timer: 9, rift: null, time: 0, delayed: [], fields: [], scores: [0, 0, 0, 0], realm: 0, realm0: 0 });
-    this.cars = game === 'stars' ? [] : city.cars.map(c => ({ ...c, driver: 0 }));
+    Object.assign(this, { code, kind, versus, players: new Map(), mobs: new Map(), wave: 0, phase: 'calm', timer: 9, rift: null, time: 0, delayed: [], fields: [], scores: [0, 0, 0, 0], realm: 0, realm0: 0, talk: new Map(), joke: Math.floor(Math.random() * 500) });
+    this.cars = game === 'stars' ? [] : city.cars.map(c => ({ ...c, driver: 0, riders: [] }));
     this.game = game; this.rules = RULES[game]; this.city = city; this.quick = this.soft = 1; this.rules?.start(this);
   }
   all(m, except) {
@@ -29,6 +30,10 @@ export class Room {
     for (const p of this.players.values()) if (p.id !== except && p.ws.readyState === 1) p.ws.send(s);
   }
   later(t, fn) { this.delayed.push({ at: this.time + t, fn }); }
+  // Everybody out. If it was the driver, whoever holds on longest slides behind the wheel.
+  out(p) { for (const c of this.cars) { if (c.driver === p.id) c.driver = c.riders.shift() || 0; else if (c.riders.includes(p.id)) c.riders = c.riders.filter(k => k !== p.id); } p.car = -1; }
+  // People who share a car talk. Everyone hears the same joke.
+  chat(dt) { for (const c of this.cars) { if (!c.driver || !c.riders.length) { this.talk.delete(c.id); continue; } const left = (this.talk.get(c.id) ?? 3) - dt; if (left > 0) { this.talk.set(c.id, left); continue; } this.talk.set(c.id, 11 + Math.random() * 5); this.all({ t: 'road', a: c.driver, b: c.riders[Math.floor(Math.random() * c.riders.length)], n: this.joke++ }); } }
   alive() { return [...this.players.values()].filter(p => p.hp > 0); }
 
   spawn(kind, x, z) {
@@ -45,8 +50,7 @@ export class Room {
     p.hp -= d; p.lastHurt = this.time;
     this.all({ t: 'hurt', id: p.id, d: Math.round(d), by: by.id ?? 0 });
     if (p.hp > 0) return;
-    p.hp = 0; p.deaths++; p.car = -1;
-    for (const c of this.cars) if (c.driver === p.id) c.driver = 0;
+    p.hp = 0; p.deaths++; if (p.car >= 0) { this.out(p); this.all({ t: 'cars', cars: this.cars }); }
     this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this);
     if (by.ws) {
       by.kills++; by.score += 100;
@@ -195,7 +199,7 @@ export class Room {
     const due = this.delayed.filter(d => d.at <= this.time);
     this.delayed = this.delayed.filter(d => d.at > this.time);
     for (const d of due) d.fn();
-    this.fields = this.fields.filter(f => f.until > this.time);
+    this.fields = this.fields.filter(f => f.until > this.time); this.chat(dt);
     if (this.rules) this.rules.step(this, dt, MOBS);
     else { this.director(dt); for (const m of [...this.mobs.values()]) { if (m.kind === 'rival') this.stepRival(m, dt); else this.stepMob(m, dt); } }
     for (const p of this.players.values()) {
@@ -296,7 +300,7 @@ export function connect(ws) {
         me.yaw = num(m.y, -1e4, 1e4); me.pitch = num(m.h, -2, 2); me.a = num(m.a, 0, 255) | 0;
         me.arms = Array.isArray(m.r) && m.r.length === 12 ? m.r.map(v => r2(num(v, -1, 1))) : 0;
         const c = room.cars[me.car];
-        if (c) { c.x = me.x; c.z = me.z; c.yaw = me.yaw; }
+        if (c && c.driver === me.id) { c.x = me.x; c.z = me.z; c.yaw = me.yaw; } else if (c) Object.assign(me, seatAt(c, c.riders.indexOf(me.id)));
         return;
       }
       case 'hit': {
@@ -325,9 +329,8 @@ export function connect(ws) {
       }
       case 'car': {
         const c = room.cars[m.id | 0];
-        for (const o of room.cars) if (o.driver === me.id) o.driver = 0;
-        me.car = -1;
-        if (m.id >= 0 && c && !c.driver && Math.hypot(c.x - me.x, c.z - me.z) < 9) { c.driver = me.id; me.car = c.id; }
+        room.out(me);
+        if (m.id >= 0 && c && me.hp > 0 && Math.hypot(c.x - me.x, c.z - me.z) < 9) { const d = room.players.get(c.driver); if (!d) { c.driver = me.id; me.car = c.id; } else if (c.riders.length < SEATS.length && (!room.versus || d.crew === me.crew)) { c.riders.push(me.id); me.car = c.id; } }
         room.all({ t: 'cars', cars: room.cars });
         return;
       }
@@ -380,8 +383,7 @@ export function connect(ws) {
   const close = () => {
     clearInterval(refill);
     if (!me) return;
-    room.players.delete(me.id);
-    for (const c of room.cars) if (c.driver === me.id) c.driver = 0;
+    const rode = me.car >= 0; room.out(me); room.players.delete(me.id); if (rode) room.all({ t: 'cars', cars: room.cars });
     room.all({ t: 'bye', id: me.id });
     room.all({ t: 'note', s: me.name + ' left the city' });
     room.roster();

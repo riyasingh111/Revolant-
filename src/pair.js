@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Hero, ANIM } from './actors.js';
 import { collide } from './shared.js';
 import { DUO } from './tale.js';
+import { ROAD, seatAt } from './road.js';
 import { tell } from './tell.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document.querySelector(s), UP = V(0, 1, 0), ARM = 0.7, turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -20,7 +21,7 @@ export class Pair {
     this.btn.hidden = false; this.btn.querySelector('img').src = this.face(this.who); this.btn.style.setProperty('--c', this.c); this.take(true);
   }
   take(quiet) { if (!this.m || this.S.dead || this.me.car >= 0) return; this.held = true; this.from = this.pos.clone(); this.pull = 0; this.snd.play('chime'); this.fx.ring(this.me.pos.clone(), 2.6, this.c, 0.6); this.say('take', quiet ? 0 : 6); }
-  press() { if (!this.m || this.S.dead || this.move) return; if (this.ready) this.together(); else if (this.held) { this.held = false; this.hand = null; } else this.take(); }
+  press() { if (this.me.car >= 0) return; if (!this.m || this.S.dead || this.move) return; if (this.ready) this.together(); else if (this.held) { this.held = false; this.hand = null; } else this.take(); }
 
   together() {
     const kind = MOVES[this.n++ % MOVES.length], me = this.me; this.move = { kind, t: 0, hits: 0, y0: me.yaw }; this.love = 0; this.count('together'); this.say('move'); this.snd.play('ult'); this.fx.shake = Math.max(this.fx.shake, 0.5);
@@ -49,11 +50,20 @@ export class Pair {
   killed() { if (!this.m || !this.held) return; this.love = Math.min(100, this.love + 21); this.count('hands'); if (this.love >= 100 && !this.told) { this.told = true; this.caption(this.touch() ? 'Tap your partner: a move together' : 'Press H: a move together', 3); } else this.say('kill', 11); }
   fell() { if (!this.m) return; this.held = false; this.hand = null; this.move = null; this.say('down'); $('#again').textContent = 'Take their hand'; }
 
+  fire(o, k) { this.cd = k ? 0.5 : 0.95; this.cast = 0.32; const a = this.pos.clone().add(V(-Math.sin(this.yaw) * 0.55 - Math.cos(this.yaw) * 0.15, 1.35, -Math.cos(this.yaw) * 0.55 + Math.sin(this.yaw) * 0.15)), at = V(o.x, o.y + o.h * 0.6, o.z); this.fx.beam(a, at, k ? this.c : '#ffffff'); this.fx.light(a, this.c, 10, 0.08); this.fx.burst(at, this.c, 6, 4, 0.18, 0.3); this.snd.play('shot', 0.3); this.hit(o, k ? 15 : 8, [0, 0.8, 0]); }
+  // You drive, they ride on the roof and shoot. Both of you complain.
+  ride(dt, t) {
+    const me = this.me, p = seatAt({ x: me.pos.x, z: me.pos.z, yaw: me.yaw }, 0), o = this.nextTarget(this.pos, 40, new Set()); this.held = false; this.hand = null; this.move = null; this.rode = true; this.pos.set(p.x, p.y, p.z);
+    this.yaw += turnTo(this.yaw, o ? Math.atan2(this.pos.x - o.x, this.pos.z - o.z) : me.yaw) * (1 - Math.exp(-12 * dt)); if (o && this.cd < 0) this.fire(o, true);
+    if ((this.road = (this.road ?? 4) - dt) < 0) { this.road = 12 + Math.random() * 5; const [a, b] = tell('road', ROAD), who = this.who; this.bubble(this.mine(), a); this.snd.as(this.hero(), a); setTimeout(() => { if (this.m && this.who === who && me.car >= 0) { this.bubble('love', b); this.snd.as(who, b); } }, 2300); }
+    this.m.root.visible = true; this.m.root.position.copy(this.pos); this.m.root.rotation.set(0, this.yaw, 0); this.m.update(dt, t, { anim: ANIM.idle | (this.cast > 0 ? ANIM.CAST : 0), pitch: 0, speed: 0 }); this.draw();
+  }
+
   // Runs after you have moved and before anybody is drawn, so the hands always meet.
   step(dt, t) {
     const want = this.wanted(); if (!want || (this.m && this.who !== this.story.d.who)) { if (this.m) this.drop(); return; } if (!this.m) this.join();
-    const me = this.me, S = this.S, was = this.pos.clone(); this.cd -= dt; this.cast -= dt; let anim = ANIM.idle; this.m.root.visible = me.car < 0;
-    if (me.car >= 0) { this.held = false; this.hand = null; this.move = null; this.pos.copy(me.pos); this.draw(); return; }
+    const me = this.me, S = this.S, was = this.pos.clone(); this.cd -= dt; this.cast -= dt; let anim = ANIM.idle;
+    if (me.car >= 0) { this.ride(dt, t); return; } if (this.rode) { this.rode = false; if (!S.dead) this.take(); }
     if (S.dead) { if (!this.wasDead) this.fell(); this.wasDead = true; const to = me.pos.clone().add(V(0.9, 0, 0.3)); this.pos.lerp(to, 1 - Math.exp(-6 * dt)); this.yaw += turnTo(this.yaw, Math.atan2(this.pos.x - me.pos.x, this.pos.z - me.pos.z)) * Math.min(1, dt * 9); anim = this.pos.distanceTo(to) > 0.6 ? ANIM.run : ANIM.mourn; }
     else {
       if (this.wasDead) { this.wasDead = false; $('#again').textContent = 'Get back up'; this.pos.copy(me.pos).add(V(-1, 0, 0)); this.take(true); }
@@ -66,7 +76,7 @@ export class Pair {
       } else { // on their own feet, never far
         const to = me.pos.clone().add(this.side(me.cy, 3)); to.y = me.pos.y; this.pos.lerp(to, 1 - Math.exp(-3.2 * dt)); collide(this.city, this.pos, 0.45); const v = this.pos.distanceTo(was) / Math.max(dt, 1e-3); this.yaw += turnTo(this.yaw, o ? Math.atan2(this.pos.x - o.x, this.pos.z - o.z) : v > 1 ? Math.atan2(was.x - this.pos.x, was.z - this.pos.z) : this.yaw) * (1 - Math.exp(-10 * dt)); anim = !me.ground && me.pos.y > 0.4 ? ANIM.air : v > 1 ? ANIM.run : ANIM.idle;
       }
-      if (o && this.cd < 0 && !this.move) { this.cd = this.held ? 0.5 : 0.95; this.cast = 0.32; const a = this.pos.clone().add(V(-Math.sin(this.yaw) * 0.55 - Math.cos(this.yaw) * 0.15, 1.35, -Math.cos(this.yaw) * 0.55 + Math.sin(this.yaw) * 0.15)), at = V(o.x, o.y + o.h * 0.6, o.z); this.fx.beam(a, at, this.held ? this.c : '#ffffff'); this.fx.light(a, this.c, 10, 0.08); this.fx.burst(at, this.c, 6, 4, 0.18, 0.3); this.snd.play('shot', 0.3); this.hit(o, this.held ? 15 : 8, [0, 0.8, 0]); }
+      if (o && this.cd < 0 && !this.move) this.fire(o, this.held);
       if (me.hp < me.max * 0.3) this.say('hurt', 30); this.quiet = o ? 0 : this.quiet + dt; if (this.quiet > 16) { this.quiet = 0; this.say('idle', 20); }
     }
     const v = Math.hypot(this.pos.x - was.x, this.pos.z - was.z) / Math.max(dt, 1e-3); this.v = this.v * 0.85 + Math.min(30, v) * 0.15; const run = this.held ? Math.hypot(me.vel.x, me.vel.z) : this.v;

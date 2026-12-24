@@ -34,7 +34,8 @@ export class Sound {
     this.step = 0; this.next = x.currentTime + 0.1;
     setInterval(() => this.sequence(), 60);
   }
-  setVolume(v) { this.vol = v; if (this.x) this.out.gain.value = v; }
+  setVolume(v) { this.vol = v; if (this.x) this.out.gain.value = v * (this.low ? 0.32 : 1); }
+  duck(on) { if (this.low === !!on || !this.x) return; this.low = !!on; this.out.gain.setTargetAtTime(this.vol * (on ? 0.32 : 1), this.x.currentTime, on ? 0.05 : 0.45); if (on) speechSynthesis?.cancel(); }
 
   tone(f0, f1, t, vol, type = 'sine', at = 0, dest = this.sfx) {
     const x = this.x; if (!x) return;
@@ -107,7 +108,7 @@ export class Sound {
     return { deep: v.find(o => /(George|Ryan|Guy|David|Daniel|Mark)/i.test(o.name)) || v[0], all: v };
   }
   speak(s, { pitch = 1, rate = 1, voice, urgent, volume = 1 } = {}) {
-    if (!this.voiceOn || !('speechSynthesis' in window)) return;
+    if (!this.voiceOn || this.low || !('speechSynthesis' in window)) return;
     if (urgent) speechSynthesis.cancel(); else if (speechSynthesis.speaking) return;
     const u = new SpeechSynthesisUtterance(s), v = this.voices();
     Object.assign(u, { pitch, rate, volume: volume * Math.min(1, this.vol + 0.15), voice: voice || v.deep || null });
@@ -129,7 +130,7 @@ export class Sound {
   }
   // Comic and rival lines, queued so a page reads in order.
   as(who, s) {
-    if (!this.voiceOn || !('speechSynthesis' in window)) return;
+    if (!this.voiceOn || this.low || !('speechSynthesis' in window)) return;
     const ids = ['tidewire', 'cinderjack', 'lumoth', 'basalt', 'vex', 'galewright', 'manyfold', 'husk', 'warden', 'lancer', 'registrar', 'wren', 'idris', 'mika', 'narrator', 'nan', 'pip'], i = Math.max(0, ids.indexOf(who)), all = this.voices().all;
     const u = new SpeechSynthesisUtterance(s); Object.assign(u, { pitch: [1.15, 0.8, 1.4, 0.3, 0.95, 0.75, 1.3, 1.9, 0.1, 0.45, 0.6, 1.2, 0.9, 1.35, 0.7, 0.8, 1.75][i], rate: [1.1, 1.15, 1.15, 0.85, 1, 0.95, 1.2, 1.3, 0.7, 0.85, 0.95, 1.1, 1.05, 1.25, 1, 0.88, 1.2][i], volume: Math.min(1, this.vol + 0.1), voice: all[i % (all.length || 1)] || null }); speechSynthesis.speak(u);
   }
