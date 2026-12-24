@@ -22,3 +22,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 MediaPipe Pose (lib/pose), Copyright The MediaPipe Authors, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+Material scans (scans/) from ambientCG.com, CC0 1.0: Fabric085, Leather026, Leather037, Metal049A, Metal063, Bricks105, Asphalt033, Concrete048
