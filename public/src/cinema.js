@@ -9,6 +9,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), $ = s => document
 const el = (t, s, c) => { const e = document.createElement(t); if (s !== undefined) e.textContent = s; if (c) e.className = c; return e; };
 const MOVE = { run: ANIM.run, fall: ANIM.air, mourn: ANIM.mourn, sit: ANIM.car, hold: ANIM.hold, fly: ANIM.fly };
 const SEATED = [0.12, -0.75, -0.6, -0.1, -0.1, -1, -0.12, -0.75, -0.6, 0.1, -0.1, -1];
+const kindOf = s => s.cam.split(':')[0];
 const ease = k => k * k * (3 - 2 * k);
 
 export class Cinema {
@@ -100,6 +101,7 @@ export class Cinema {
     }
     if (s.fx === 'light' && Math.random() < 0.5) this.fx.spark(o.x + (Math.random() - 0.5) * 6, o.y + Math.random() * 3, o.z + (Math.random() - 0.5) * 4, 0, 0.7, 0, '#ffd9a0', 0.16, 2, -0.2);
     if (['crack', 'rumble'].includes(s.fx)) { this.fx.shake = Math.max(this.fx.shake, 0.35); if (s.fx === 'crack' && Math.random() < dt * 1.6) { const x = o.x + (Math.random() - 0.5) * 90, z = o.z + 40 + Math.random() * 60; this.fx.bolt(V(x, 170, z), V(x + (Math.random() - 0.5) * 30, 40, z), '#ff9ad0', 0.5); } }
+    if (kindOf(s) === 'hands' || s.link) { const [a, b] = this.now.filter(q => q.pose === 'handr' || q.pose === 'handl'); if (a && b && Math.random() < dt * 60) this.fx.spark(o.x + (a.x + b.x) / 2, o.y + 0.8, o.z + (a.z + b.z) / 2 - 0.06, (Math.random() - 0.5) * 0.7, 0.8, (Math.random() - 0.5) * 0.7, Math.random() < 0.5 ? '#ffd9a0' : this.tint?.() || '#8feaff', 0.2, 1.1); }
     if (this.star) { this.star.rotation.y = t; this.star.scale.setScalar(1 + Math.sin(t * 3) * 0.25); }
     this.frameCamera(s, t);
     if (this.waiting) return; const l = s.say[this.line]; if (l ? this.lineT > this.lineLen && (!speechSynthesis?.speaking || this.lineT > this.lineLen + 4) : this.tail && this.t >= (s.sec || 3.2)) { this.tail = false; this.nextLine(); }
@@ -111,8 +113,9 @@ export class Cinema {
     const mid = this.now.reduce((v, a) => v.add(pos(a)), V()).divideScalar(this.now.length);
     if (kind === 'close') { const a = find(arg), h = tall(a), side = a.x > 0.1 ? -1 : 1, b = a.pose === 'sit' ? 0 : a.turn, d = (a.person ? 1.85 : 3) - 0.25 * k; at.copy(pos(a)).add(V(-Math.sin(b + side * 0.32) * d, h + 0.02, -Math.cos(b + side * 0.32) * d)); look.copy(pos(a)); look.y += h - 0.03; fov = 30; }
     else if (kind === 'two' || kind === 'hug') { const n = arg ? arg.split(',').map(find) : this.now, a = n[0], b = n[1] || a, m = pos(a).add(pos(b)).multiplyScalar(0.5), h = (tall(a) + tall(b)) / 2, w = Math.abs(a.x - b.x), d = kind === 'hug' ? 2.9 - 0.7 * k : 2.1 + w * 1.05 - 0.2 * k + (a.person && b.person ? 0 : 1), q = kind === 'hug' ? -0.7 + 1.1 * k : 0.16 - 0.3 * k; at.copy(m).add(V(-Math.sin(q) * d, h + 0.04, -Math.cos(q) * d)); look.copy(m); look.y += h - 0.12; fov = 33; }
+    else if (kind === 'hands') { at.copy(mid).add(V(0.5 - 0.7 * k, 1.12 + 0.1 * k, -1.75 - 0.5 * k)); look.copy(mid); look.y += 0.98 + 0.22 * k; fov = 36; }
     else if (kind === 'wide') { at.copy(mid).add(V(-1.4 + 2.2 * k, 1.75, -5.4)); look.copy(mid); look.y += 1.05; fov = 38; }
-    else if (kind === 'low') { at.copy(mid).setZ(o.z).add(V(1.1 - 0.7 * k, 0.35, -3.7 + 0.4 * k)); look.copy(mid).setZ(o.z); look.y += this.now.some(a => !a.person && a.m.kind === 'warden') ? 3.3 : 1.3; fov = 46; roll = 0.06; }
+    else if (kind === 'low') { at.copy(mid).setZ(o.z).add(V(1.1 - 0.7 * k, 0.35, -3.7 + 0.4 * k)); look.copy(mid).setZ(o.z); look.y += this.now.some(a => !a.person && a.m.kind === 'warden') ? (s.link ? 2.1 : 3.3) : 1.3; if (s.link) { at.z -= 1.3; at.y += 0.35; } fov = 46; roll = 0.06; }
     else if (kind === 'crane') { at.copy(mid).add(V(3 - 3 * k, 8 - 6.1 * k, -13 + 7.6 * k)); look.copy(mid); look.y += 1.2 + (1 - k) * 1.5; fov = 42; }
     else if (kind === 'back') { at.copy(mid).add(V(0.5 - 1 * k, 1.75, -3.4)); at.z = o.z + 2.4 - 0.5 * k; look.copy(mid); look.y += 1.55; look.z -= 3; fov = 40; for (const a of this.now) a.m.root.rotation.y = 0; }
     else if (kind === 'sky') { at.copy(mid).add(V(0.4, 0.45, -3.1)); look.copy(mid).add(V(0, 1.5 + 5.6 * k, 5)); fov = 62; roll = -0.05 + 0.1 * k; }

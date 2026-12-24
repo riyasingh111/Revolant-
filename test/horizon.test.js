@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SEASON2, DINNER, DATE, FAMILY, CAST } from '../public/src/horizon.js';
+import { HEROES } from '../public/src/shared.js';
+import { INTRO } from '../public/src/tale.js';
+import { SEASON2, DINNERS, DATE, FAMILY, CAST } from '../public/src/horizon.js';
 import { REALMS, makeCity, indexCity, collide, groundAt } from '../public/src/shared.js';
 import { findAnchor, hook, swingStep, letGo } from '../public/src/swing.js';
 
 test('every filmed scene has known actors, speakers and choices', () => {
-  const poses = ['stand', 'sit', 'mourn', 'hold', 'fall', 'fly', 'run', 'hips', 'point', 'aim', 'shrug', 'facepalm', 'cheer', 'hug', 'sword', 'swing'], cast = new Set([...CAST, 'saved', 'missed']);
-  const films = [...SEASON2.flatMap(c => [c.film.open, c.film.close]), DINNER, DATE('wren'), DATE('idris'), DATE('mika')];
+  const poses = ['stand', 'sit', 'mourn', 'hold', 'fall', 'fly', 'run', 'hips', 'point', 'aim', 'shrug', 'facepalm', 'cheer', 'hug', 'sword', 'swing', 'handr', 'handl'], cast = new Set([...CAST, 'saved', 'missed']);
+  const films = [...SEASON2.flatMap(c => [c.film.open, c.film.close, c.film.mid || []]), ...DINNERS, ...['wren', 'idris', 'mika'].flatMap(w => [0, 1, 2].map(n => DATE(w, n))), ...Object.keys(HEROES).map(INTRO)];
   for (const f of films) for (const s of f) {
-    assert.match(s.cam, /^(close:\w+|two:\w+,\w+|two|wide|low|crane|sky|hug|back|rise|plunge)$/); assert.ok(s.cast.length);
+    assert.match(s.cam, /^(close:\w+|two:\w+,\w+|two|hands|wide|low|crane|sky|hug|back|rise|plunge)$/); assert.ok(s.cast.length);
     for (const c of s.cast) { assert.ok(cast.has(c[0]), c[0]); assert.ok(poses.includes(c[1]), c[1]); }
     for (const id of (s.cam.split(':')[1] || '').split(',').filter(Boolean)) assert.ok(s.cast.some(c => c[0] === id), s.cam);
     for (const [who, line] of s.say) { assert.ok(cast.has(who), who); assert.ok(line.length < 140, line); assert.ok(!/\{(?!love|word)/.test(line)); }

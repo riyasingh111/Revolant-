@@ -25,6 +25,10 @@ Open http://localhost:4870 in Chrome or Edge.
 | Host friends | Gives a 5-letter code and an invite link. Co-op or versus, up to 12 players |
 | Join the world | Joins any open public city on this server |
 
+The loading screen is a small one-button game with a dedication. It comes back while a sleeping game server wakes up (`public/wait.js`).
+
+Each hero has a world, a vision and a mission, with a short film the first time you play them. Every story chapter opens with what happened, what changed and what to do, plus up to two optional small jobs (`tale.js`, `jobs.js`). In both seasons, and in the free city after a rescue, your partner fights beside you (`pair.js`). Lines are dealt like cards, so nothing repeats until everything was heard (`tell.js`).
+
 Realms change every two waves: Volthaven, The Aurora, The World's End, The Afterlife. Skyline summer and Two Skies can be chosen from Free city. Story progress is saved in your browser. A Warden boss arrives every third wave.
 
 ## Controls
@@ -41,6 +45,7 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 | Space | Jump twice; hold at a wall to climb | Hop |
 | Shift, held in the air | Swing on a line between buildings | |
 | G | Drive | |
+| H | Take your partner's hand or let go. When the ring around their face is full: a move together | |
 | P | Phone: partner and family (solo) | |
 | Z | Mourn, or bring back a fallen friend | |
 | X | Cheer | |

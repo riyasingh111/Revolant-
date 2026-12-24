@@ -11,7 +11,7 @@ const table = (mood = 'happy', n = 'happy') => [['nan', 'sit', -1.2, 0.85, -0.25
 
 export const SEASON2 = [
   {
-    name: 'Sunday Dinner', realm: 5, wave0: 1, waves: 1, goal: 'Protect the block',
+    name: 'Sunday Dinner', pair: true, realm: 5, wave0: 1, waves: 1, goal: 'Protect the block',
     film: {
       open: [
         s('crane', table(), [], { set: 'terrace', title: 'HORIZON', sub: 'Season two', sec: 5, realm: 0 }),
@@ -24,6 +24,9 @@ export const SEASON2 = [
         s('close:pip', table('shock'), [['pip', 'Um. Why is there a street in the sky?']], { set: 'terrace', realm: 5, fx: 'crack' }),
         s('sky', [['me', 'stand', -0.6, -2.4, Math.PI, 'shock'], ['love', 'stand', 0.5, -2.4, Math.PI, 'shock']], [['love', 'That is our street.']], { set: 'terrace', sec: 6, fx: 'rumble' }),
         s('two:nan,me', [['nan', 'stand', -0.5, -2.2, -0.9, 'sad'], ['me', 'stand', 0.5, -2.2, 0.9, 'sad']], [['nan', 'Go. Your grandfather never finished a dinner either.'], ['nan', 'But he always came back for the plate.']], { set: 'terrace' }),
+        s('two:me,love', [['me', 'stand', -0.5, 0, -0.9, 'sad'], ['love', 'stand', 0.5, 0, 0.9, 'angry']], [['me', 'Stay inside. Please.'], ['love', 'I have stayed inside for every one of these. I am terrible at it now.']], { set: 'street' }),
+        s('hands', [['me', 'handr', -0.46, 0, 0, 'shock'], ['love', 'handl', 0.46, 0, 0, 'shock']], [['love', 'Your hand is glowing.'], ['me', 'So is yours.']], { fx: 'light', sec: 5 }),
+        s('low', [['me', 'handr', -0.46, 0, 0, 'angry'], ['love', 'handl', 0.46, 0, 0, 'angry'], ['husk', 'stand', -2.6, 5, 0], ['lancer', 'stand', 2.8, 6, 0]], [['love', 'The left side is mine.'], ['me', 'Since when do you have a side?'], ['love', 'Since about four seconds ago.']], { link: true, sfx: 'TOGETHER', fx: 'rumble' }),
       ],
       close: [
         s('low', [['me', 'stand', 0, 0, 0.2, 'flat'], ['husk', 'stand', 1.6, 0.6, 0.4]], [['husk', 'I checked. That is not one of ours.'], ['husk', 'There is a second Volthaven. Same streets. Same people. It is falling into this one.']], { realm: 5 }),
@@ -104,13 +107,24 @@ export const SEASON2 = [
     },
   },
   {
-    name: 'The Last Horizon', realm: 5, wave0: 5, waves: 1, boss: true, goal: 'Hold the sky together',
+    name: 'The Last Horizon', pair: true, realm: 5, wave0: 5, waves: 1, boss: true, goal: 'Hold the sky together',
     film: {
       open: [
         s('crane', [['me', 'stand', -0.8, 0, 0, 'angry'], ['other', 'stand', 0.8, 0, 0, 'angry']], [], { set: 'street', sec: 4, title: 'The Last Horizon', fx: 'rumble' }),
         s('low', [['warden', 'swing', 0, 9, 0], ['me', 'stand', -1.2, 0, Math.PI, 'angry'], ['other', 'stand', 1.2, 0, Math.PI, 'angry']], [['warden', 'TWO CITIES. ONE SKY. I WILL ROUND DOWN.']], { sec: 5, fx: 'crack' }),
         s('two:me,other', [['me', 'stand', -0.8, 0, -0.9, 'happy'], ['other', 'stand', 0.8, 0, 0.9, 'happy']], [['me', 'Left or right?'], ['other', 'We are the same person. We are both going to say left.'], ['me', 'Left.'], ['other', 'Left.']]),
+        s('two:me,love', [['me', 'stand', -0.5, 0, -0.9, 'sad'], ['love', 'stand', 0.5, 0, 0.9, 'angry']], [['love', 'I counted sirens all winter. I am done counting.'], ['me', 'If I let go of you up there...'], ['love', 'Then do not.']]),
+        s('hands', [['me', 'handr', -0.46, 0, 0, 'angry'], ['love', 'handl', 0.46, 0, 0, 'angry']], [], { fx: 'light', sec: 3.4 }),
         s('wide', [['husk', 'cheer', -2.4, 0.8, -0.2], ['me', 'sword', -0.8, 0, 0.1, 'angry'], ['other', 'sword', 0.8, 0, -0.1, 'angry'], ['registrar', 'cheer', 2.4, 0.8, 0.2, 'angry']], [['husk', 'I brought a stapler.']], { sfx: 'TOGETHER', sec: 4 }),
+      ],
+      mid: [ // halfway through the last fight
+        s('plunge', [['me', 'fall', 0, 0, 0.6, 'shock']], [], { fx: 'crack', sec: 2.6, sfx: 'KRRAK' }),
+        s('wide', [['me', 'mourn', 0, 0, 0.3, 'sad'], ['love', 'run', 1.7, 0.4, 1.3, 'shock']], [['love', 'No. No, no. Look at me. Get UP.']], { sad: true }),
+        s('two:me,love', [['me', 'mourn', -0.55, 0, -0.7, 'sad'], ['love', 'stand', 0.55, 0, 0.9, 'sad']], [['me', 'I cannot feel my hands.'], ['love', 'Good thing I brought mine.']], {
+          sad: true, choose: [['Take their hand', 'hand', 'love', 'There you are.'], ['Tell them to run', 'run', 'love', 'I am going to pretend I did not hear that. Hand. Now.']],
+        }),
+        s('hands', [['me', 'handr', -0.46, 0, 0, 'angry'], ['love', 'handl', 0.46, 0, 0, 'angry']], [], { fx: 'light', sec: 3 }),
+        s('low', [['me', 'handr', -0.46, 0, 0, 'angry'], ['love', 'handl', 0.46, 0, 0, 'angry'], ['other', 'sword', -1.9, 0.5, 0.2, 'angry'], ['warden', 'swing', 0.6, 11, 0]], [['other', 'Are you two quite finished?'], ['love', 'We are just getting started.']], { link: true, sfx: 'TOGETHER', fx: 'rumble' }),
       ],
       close: [
         s('sky', [['me', 'stand', -0.6, 0, Math.PI, 'flat'], ['other', 'stand', 0.6, 0, Math.PI, 'flat']], [['me', 'It is still falling. Why is it still falling?']], { fx: 'crack', sec: 5, set: 'roof' }),
@@ -142,15 +156,44 @@ export const DINNER = [
   s('wide', table(), [['pip', 'Group photo! Everyone look heroic!'], ['nan', 'I am always heroic.']], { set: 'terrace', sec: 5 }),
 ];
 
+const DINNER2 = [
+  s('crane', table(), [], { set: 'terrace', title: 'Leftovers night', sec: 4, realm: 4 }),
+  s('close:pip', table(), [['pip', 'We had to write about somebody we admire. I wrote about Nan. Sorry.']], { set: 'terrace' }),
+  s('two:nan,me', table(), [['nan', 'What did you put?'], ['me', 'Careful. This is a trap.']], { set: 'terrace' }),
+  s('close:pip', table(), [['pip', 'That she once hit a burglar with a frozen chicken, and then cooked it.']], { set: 'terrace' }),
+  s('close:love', table(), [['love', 'The burglar?']], { set: 'terrace' }),
+  s('close:nan', table(), [['nan', 'He stayed for dinner. Lovely boy. He is a dentist now.']], { set: 'terrace', choose: [['That explains so much', 'much', 'nan', 'Everybody gets one bad night, love. It is what you feed them after.'], ['You never told me', 'told', 'nan', 'You never asked why the dentist is free.']] }),
+  s('wide', table(), [['pip', 'I got a C plus.'], ['nan', 'For the chicken?'], ['pip', 'For the spelling.']], { set: 'terrace', sec: 5 }),
+];
+const DINNER3 = [
+  s('crane', table(), [], { set: 'terrace', title: 'Game night', sec: 4, realm: 0 }),
+  s('close:pip', table(), [['pip', 'You cannot use powers. That is rule one. We made rule one because of you.']], { set: 'terrace' }),
+  s('two:me,love', table(), [['love', 'You are losing to a twelve-year-old.'], ['me', 'I am losing with dignity.'], ['love', 'You flipped the board.'], ['me', 'With dignity.']], { set: 'terrace' }),
+  s('close:nan', table(), [['nan', 'Your grandfather let me win for forty years. I found out from his diary.']], { set: 'terrace', choose: [['That is sweet', 'sweet', 'nan', 'It is outrageous. I would like a rematch.'], ['I would never let you win', 'never', 'nan', 'Good. Then I will know that I did.']] }),
+  s('wide', table(), [['pip', 'I win! I win! What do I win?'], ['nan', 'The washing up.']], { set: 'terrace', sec: 5 }),
+];
+export const DINNERS = [DINNER, DINNER2, DINNER3];
+
 const pair = (a, b, ta = -0.7, tb = 0.7) => [['me', a, -0.45, -2.1, ta, 'happy'], ['love', b, 0.45, -2.1, tb, 'happy']];
 const TALK = {
-  wren: ['I parked a tram for this. There are eleven people who think this is an unscheduled stop.', 'When I drive the high line at night, I slow down where you usually land. The timetable hates me.', 'I am not afraid of heights. I am afraid of the last stop.'],
-  idris: ['I have had this night off since March. I guarded it like a kidney.', 'All day I tell people to breathe. Then you land, and I forget how.', 'I know what a body can survive. I have seen the list. So come home less brave.'],
-  mika: ['No microphones. No callers. You have no idea how rare this is.', 'I say good night to a whole city. It took me a year to notice I only meant one window.', 'I fill silences for a living. With you I do not want to.'],
+  wren: ['I parked a tram for this. There are eleven people who think this is an unscheduled stop.', 'When I drive the high line at night, I slow down where you usually land. The timetable hates me.', 'I am not afraid of heights. I am afraid of the last stop.',
+    'I told my depot I was seeing somebody. They asked which line you work on.', 'I kept the ticket from the night you landed on my roof. It is expired. I do not care.', 'I like it when you are late. It means you are on your way.',
+    'I brought a flask, two cups and a very serious question about pudding.', 'Everybody on my tram is going somewhere. I used to be the only one who was not.', 'If the sky falls again, fall in my direction.'],
+  idris: ['I have had this night off since March. I guarded it like a kidney.', 'All day I tell people to breathe. Then you land, and I forget how.', 'I know what a body can survive. I have seen the list. So come home less brave.',
+    'I came straight from work. If I smell of disinfectant, that is romance.', 'I had a hard one today. Then I remembered I could tell you about it.', 'You keep running in. I keep a clean towel in the hall. That is us.',
+    'I have prepared a picnic. It is hospital toast. I am so sorry.', 'I sleep better on the nights you snore. Do not make a thing of it.', 'I do not need you to be a hero. I need you to be here by eight.'],
+  mika: ['No microphones. No callers. You have no idea how rare this is.', 'I say good night to a whole city. It took me a year to notice I only meant one window.', 'I fill silences for a living. With you I do not want to.',
+    'I turned my phone off. I felt it scream.', 'Somebody asked me on air what love sounds like. I said boots, on a roof, at two in the morning.', 'I have a playlist for you. It is one song. It is very long.',
+    'I wore the nice jacket. The one without coffee. Look closely. All right, do not.', 'I can talk to a million people. Then you look at me and I forget the word for table.', 'Stay. I will do the weather. It will be wonderful, I will make sure of it.'],
 };
-export const DATE = who => { const [a, b, c] = TALK[who]; return [
+const OPEN = [
+  [['me', 'I had a line prepared. I practised it on a gargoyle.'], ['love', 'And?'], ['me', 'The gargoyle was not impressed.']],
+  [['love', 'You are early. Who are you?'], ['me', 'I flew.'], ['love', 'You always fly. You are always late.'], ['me', 'I flew without stopping to pose.']],
+  [['me', 'I brought flowers.'], ['love', 'These are from the city park.'], ['me', 'They were in danger.']],
+];
+export const DATE = (who, n = 0) => { const i = n % 3, [a, b, c] = TALK[who].slice(i * 3); return [
   s('back', [['me', 'stand', -0.45, -2.4, Math.PI, 'happy'], ['love', 'stand', 0.45, -2.4, Math.PI, 'happy']], [['love', a]], { set: 'terrace', title: 'Date night', realm: 0, sec: 5 }),
-  s('two:me,love', pair('stand', 'stand'), [['me', 'I had a line prepared. I practised it on a gargoyle.'], ['love', 'And?'], ['me', 'The gargoyle was not impressed.']], { set: 'terrace' }),
+  s('two:me,love', pair('stand', 'stand'), OPEN[i], { set: 'terrace' }),
   s('close:love', pair('stand', 'stand'), [['love', b]], { set: 'terrace' }),
   s('close:love', pair('stand', 'stand'), [['love', c]], {
     set: 'terrace', choose: [['I love you', 'love', 'love', 'I know. I just like hearing it from this height.'], ['Dance with me', 'dance', 'love', 'There is no music. Oh. You are humming. Terribly. Do not stop.'], ['Stay a little longer', 'stay', 'love', 'I was never going to be the one who left first.']],
