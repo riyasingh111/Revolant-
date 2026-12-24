@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "pages": "node tools/pages.mjs",
-    "test": "node --test --test-concurrency=2 test/game.test.js test/modes.test.js test/horizon.test.js"
+    "test": "node --test --test-concurrency=2 test/game.test.js test/modes.test.js test/horizon.test.js test/bigs.test.js"
   },
   "dependencies": {
     "@mediapipe/pose": "^0.5.1675469404",

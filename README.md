@@ -17,6 +17,9 @@ Open http://localhost:4870 in Chrome or Edge.
 | Story, season one: The Returns Department | Six comedy chapters told in comic pages that pause the game |
 | Home | Pick a partner (girlfriend, boyfriend or partner), have family dinner with Nan and Pip, go on a date, read messages |
 | Skyline Cup | Anime tournament against six rival heroes, each with a telegraphed ultimate |
+| Star Battle | Fly a fighter in open space. Shoot down the fleet, break the Head Office every third wave, then fly through a gate to the next sector |
+| City War | Two armies fight for posts A, B and C. Hold more posts than the enemy to drain its 150 tickets first |
+| Universe Jump | Six universes with different rules: low gravity, a drawn world, being a giant, double speed, neon rain, no colour. Find three shards, reach the gate, three lives |
 | Free city, solo | Rift battles, plus phone chats with your partner and family, a fall you may or may not stop, and what comes after |
 | Host friends | Gives a 5-letter code and an invite link. Co-op or versus, up to 12 players |
 | Join the world | Joins any open public city on this server |
@@ -45,6 +48,24 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 | Enter, U | Chat to all, chat to crew | |
 | C | Body camera on or off. Also on the front page under **Play with your body** | |
 | Tab | Players, crews, invite link, settings | |
+
+### In a ship
+
+| Key | Action |
+|---|---|
+| Mouse | Steer |
+| W, S | Faster, slower |
+| A, D | Slide left, right |
+| Space, X | Rise, sink |
+| Shift | Boost |
+| Left click | Lasers |
+| Q or right click | Seekers: six homing missiles |
+| E | Barrel roll, with a shield |
+| R | Nova |
+
+On a phone the left thumb sets the speed and slides sideways, the right thumb steers, and Swing becomes Boost.
+
+The three big games can be played solo, with friends by code, or with anyone online. Their rules are in `games.js`; `space.js`, `sky.js`, `ships.js` and `gate.js` draw space, and `arcade.js` the other two.
 
 ### Phones and tablets
 

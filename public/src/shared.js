@@ -78,7 +78,34 @@ Object.assign(HEROES, {
 });
 
 // Each realm lasts two waves, then the city slips into the next one.
-export const REALMS = ['Volthaven', 'The Aurora', 'The World\'s End', 'The Afterlife', 'The Skyline Cup', 'Two Skies'];
+export const REALMS = ['Volthaven', 'The Aurora', 'The World\'s End', 'The Afterlife', 'The Skyline Cup', 'Two Skies', 'Moonfall', 'Neon Rain'];
+
+// ---------- The big games. Their rules are in games.js ----------
+export const GAMES = {
+  stars: { name: 'Star Battle', tag: 'Dogfights in open space', line: 'Take a ship up. Shoot down the Returns Department fleet, break the Head Office, then fly through the gate to the next sector.' },
+  war: { name: 'City War', tag: 'Two armies, three posts', line: 'Fight beside your own soldiers. Hold posts A, B and C to drain the enemy army before it drains yours.' },
+  jump: { name: 'Universe Jump', tag: 'New universe, new rules', line: 'Grab three shards, reach the gate and leap. Be a giant, float on the moon, or get drawn in ink. How many can you cross?' },
+};
+export const SPACE = 430; // how far from the middle a ship can fly
+export const SECTORS = ['Volthaven Orbit', 'The Ember Reach', 'The Pale Rings', 'The Hole in the Sky'];
+export function rocks(sector) { // the same rocks for everyone in a sector
+  const r = rng(500 + sector * 77), out = [];
+  while (out.length < [44, 58, 74, 40][sector]) {
+    const a = r() * 6.283, u = (r() * 2 - 1) * 0.55, d = 70 + r() * 340, q = Math.sqrt(1 - u * u), o = { x: Math.cos(a) * q * d, y: u * d, z: Math.sin(a) * q * d, r: 4 + r() ** 3 * 24, s: r() };
+    if (Math.hypot(o.x, o.y, o.z - 150) > o.r + 45 && !out.some(p => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < p.r + o.r + 12)) out.push(o);
+  }
+  return out;
+}
+export const POSTS = [{ n: 'A', x: 60, z: 60 }, { n: 'B', x: 0, z: 0 }, { n: 'C', x: -60, z: -60 }], FRONT = 120; // crossings to hold, and how far back each army starts
+// g gravity, sp your speed, size of you, foe enemy speed, soft how much hurts you, many and thin: more enemies with less health, cool how fast powers return.
+export const UNIVERSES = [
+  { name: 'Moonfall', line: 'Gravity took the day off.', realm: 6, g: 0.28, up: 7 },
+  { name: 'The Drawn World', line: 'Somebody drew this in a hurry. Including you.', realm: 4, look: 'comic' },
+  { name: 'Giant Day', line: 'You are four storeys tall. Mind the lamp posts.', realm: 0, size: 4.5, sp: 1.25, soft: 0.45, many: 1.5 },
+  { name: 'Fast Forward', line: 'Everything here is late for something.', realm: 1, sp: 1.65, foe: 1.35, cool: 1.6 },
+  { name: 'Neon Rain', line: 'Twice the enemies. Half the health. All of the lights.', realm: 7, many: 2, thin: 0.5, cool: 2.5 },
+  { name: 'The Quiet', line: 'All the colour has gone somewhere. Follow it.', realm: 3, gray: 0.85, foe: 0.75 },
+];
 
 export function rng(seed) {
   let a = seed >>> 0;
