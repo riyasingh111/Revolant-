@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="games.css">
 <link rel="stylesheet" href="story.css">
+<link rel="stylesheet" href="town.css">
 <meta name="theme-color" content="#0a0d11">
 <meta name="mobile-web-app-capable" content="yes">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/addons/"}}</script>
@@ -40,7 +41,8 @@
     <section class="tile t3"><h2>Free city</h2><p>Endless rifts, and people to love and lose.</p><select id="realm" aria-label="Realm"><option value="0">Volthaven, at dusk</option><option value="1">The Aurora</option><option value="2">The World's End</option><option value="3">The Afterlife</option><option value="4">Skyline summer</option><option value="5">Two Skies</option></select><button type="button" data-mode="solo">Roam solo</button></section>
     <section class="tile t4"><h2>Online</h2>
       <input id="name" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name">
-      <div class="seg"><label><input type="radio" name="rule" value="coop" checked><span>Co-op</span></label><label><input type="radio" name="rule" value="versus"><span>Versus</span></label></div>
+      <div class="seg"><label><input type="radio" name="rule" value="coop" checked><span>Co-op</span></label><label><input type="radio" name="rule" value="versus"><span>Versus</span></label><label><input type="radio" name="rule" value="traitor"><span>Traitor</span></label></div>
+      <p id="rulesay" hidden>Host friends: one of you is secretly on the other side.</p>
       <div id="crew-pick"><div class="seg crews"></div></div>
       <div class="two"><button type="button" data-mode="world">Join the world</button><button type="button" data-mode="create">Host friends</button></div>
       <div class="join"><input id="code" maxlength="5" placeholder="Friend's code" aria-label="Friend's city code"><button type="button" data-mode="join">Join</button></div>
@@ -77,6 +79,9 @@
   <div id="talkers" aria-hidden="true"></div>
   <div id="cross"><i></i></div>
   <div id="mark" hidden></div>
+  <div id="mark2" hidden></div>
+  <div id="cash" hidden><b></b></div>
+  <div id="errand" hidden></div>
   <div id="caption" aria-live="assertive"></div>
   <div id="vitals"><strong id="hpn"></strong><i id="hp"><s></s></i></div>
   <div id="powers"></div>
@@ -85,6 +90,7 @@
   <button id="menubtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <button id="chatbtn" type="button" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg></button>
   <button id="invitebtn" type="button">Invite</button>
+  <button id="suspect" type="button" hidden>Turn on</button>
   <button id="cambtn" type="button" aria-label="Body camera (C)"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4z"/></svg><b>C</b></button>
   <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 19h2"/></svg><b>P</b></button>
   <div id="talk"><button id="mic" type="button"></button></div>
@@ -103,6 +109,7 @@
 <div id="cutin" aria-hidden="true"></div>
 <div id="comic" role="dialog" aria-label="Comic" hidden></div>
 <div id="choice" hidden></div>
+<section id="shop" role="dialog" aria-label="Shop" hidden></section>
 <section id="brief" role="dialog" aria-label="Next chapter" hidden></section>
 <div id="film" role="dialog" aria-label="Scene" hidden><div class="title"></div><strong class="bang"></strong><p class="line" aria-live="polite"></p><div class="pick" hidden></div><footer><button class="skip" type="button">Skip scene</button><button class="next" type="button">Next</button></footer></div>
 <aside id="phone" hidden aria-label="Phone"><div id="phone-top"><span>Messages</span><button id="phoneclose" type="button">Close</button></div><div id="phone-body"></div></aside>
@@ -133,12 +140,12 @@
         <div class="two"><button id="sayline" type="button">Say a hero line</button><button id="cheer" type="button">Cheer</button></div>
         <dl class="ship"><dt>Left thumb</dt><dd>Faster, slower, slide sideways</dd><dt>Right thumb</dt><dd>Drag anywhere to steer</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is near the middle</dd><dt>Boost</dt><dd>Hold to go twice as fast</dd><dt>Round icons</dt><dd>Seekers, barrel roll with a shield, and Nova when it is full</dd></dl>
         <dl class="inked"><dt>Draw</dt><dd>Tap it, then draw with one finger. Lift to throw</dd><dt>Fuse</dt><dd>Throw a drawing at one that is still glowing</dd></dl>
-        <dl class="city"><dt>Left thumb</dt><dd>Move. Push all the way to run</dd><dt>Right thumb</dt><dd>Drag anywhere to look around</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is ahead, and you can drag while holding</dd><dt>Jump</dt><dd>Tap twice for a double jump. Hold at a wall to climb</dd><dt>Swing</dt><dd>Hold to swing between buildings, let go to fly on</dd><dt>Round icons</dt><dd>Your powers. The big one is ready when it is full</dd></dl>
+        <dl class="city"><dt>Left thumb</dt><dd>Move. Push all the way to run</dd><dt>Right thumb</dt><dd>Drag anywhere to look around</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is ahead, and you can drag while holding</dd><dt>Jump</dt><dd>Tap twice for a double jump. Hold at a wall to climb</dd><dt>Swing</dt><dd>Hold to swing between buildings, let go to fly on</dd><dt>Round icons</dt><dd>Your powers. The big one is ready when it is full</dd><dt>White button</dt><dd>Drive, shop, or take on a villain who gives up</dd></dl>
       </div>
       <div class="keys">
         <dl class="ship"><dt>Mouse</dt><dd>Steer</dd><dt>W S</dt><dd>Faster, slower</dd><dt>A D</dt><dd>Slide left, right</dd><dt>Space / X</dt><dd>Rise, sink</dd><dt>Shift</dt><dd>Boost</dd><dt>Left click</dt><dd>Lasers</dd><dt>Q / right click</dt><dd>Seekers: six homing missiles</dd><dt>E</dt><dd>Barrel roll, with a shield</dd><dt>R</dt><dd>Nova</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>Tab</dt><dd>This panel</dd></dl>
         <dl class="inked"><dt>Hold right click</dt><dd>Draw with the mouse, let go to throw. B works too</dd><dt>Fuse</dt><dd>Throw a drawing at one that is still glowing</dd><dt>Shapes</dt><dd>Line, zigzag, circle, heart, star, spiral, wave</dd><dt>Body camera</dt><dd>Left hand up holds the brush, right hand draws</dd></dl>
-        <dl class="city"><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car, or ride on a friend's. Riders can shoot</dd><dt>H</dt><dd>Take your partner's hand, or do a move together</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
+        <dl class="city"><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car, or ride on a friend's. Riders can shoot</dd><dt>B</dt><dd>Shop at a market stall. Yellow dots on the map</dd><dt>G</dt><dd>Near a villain who gives up: take them on</dd><dt>J</dt><dd>Lucky star: finishes one job or task for you</dd><dt>Y</dt><dd>Traitor games: turn your weapons on a friend</dd><dt>H</dt><dd>Take your partner's hand, or do a move together</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
         <dl class="body"><dt>Right fist forward</dt><dd>Shoot</dd><dt>Right hand chops down</dt><dd>Sword</dd><dt>Both hands forward</dt><dd>Power Q</dd><dt>Left hand up</dt><dd>Power E</dd><dt>Both hands up</dt><dd>Ultimate R</dd><dt>Left fist forward, or jog</dt><dd>Run</dd><dt>Lean</dt><dd>Turn</dd><dt>Hop</dt><dd>Jump</dd></dl>
       </div>
     </section>

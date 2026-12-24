@@ -68,6 +68,12 @@ export const LEADS = {
 };
 
 // Small jobs. k: what is counted. n: how many. who, line: what you hear when it is done. swap: used when you have no partner beside you.
+// How to do each kind of job: with a keyboard, and with thumbs.
+export const HINTS = {
+  sword: ['Get close, then right click or press F', 'Get close, then tap Sword'], air: ['Jump first, then shoot or cut before you land', 'Tap Jump, then shoot before you land'], ult: ['Fight until R is full, then press R', 'Fight until the biggest round button is full, then tap it'],
+  hands: ['Press H to take hands, then fight', 'Tap your partner\'s picture, then fight'], together: ['Fight until your partner\'s picture lights up, then press H', 'Fight until your partner\'s picture lights up, then tap it'], car: ['Stand beside a car and press G', 'Stand beside a car and tap Drive'],
+  swing: ['Jump, hold Shift between buildings, let go, repeat', 'Tap Jump, hold Swing, let go, repeat'], high: ['Purple arrow: a tall building. Hold Space against the wall', 'Purple arrow: a tall building. Push into the wall and hold Jump'], fetch: ['Purple arrow: walk into the beam of light', 'Purple arrow: walk into the beam of light'],
+};
 export const JOBS = {
   sword3: { k: 'sword', n: 3, s: 'Drop 3 with the sword', who: 'husk', line: 'They are filing a complaint about the sword. In three parts.' },
   sword5: { k: 'sword', n: 5, s: 'Drop 5 with the sword', who: 'mika', line: 'Five with a sword! Listeners, please do not try this with a bread knife.' },
@@ -79,7 +85,7 @@ export const JOBS = {
   car: { k: 'car', n: 1, s: 'Borrow a car', who: 'wren', line: 'You could have taken the tram. I am not hurt. I am only saying it slowly.' },
   swing6: { k: 'swing', n: 6, s: 'Swing 6 times', who: 'pip', line: 'Mr Harlow says that is not a mode of transport. Mr Harlow is wrong.' },
   swing12: { k: 'swing', n: 12, s: 'Swing 12 times. Do not tell Nan', who: 'nan', line: 'I can see you, you know. I have a window.' },
-  high: { k: 'high', n: 1, s: 'Climb above 55 metres so Pip can wave', who: 'pip', line: 'I waved! Did you see? I was the one waving!' },
+  high: { k: 'high', n: 1, s: 'Climb 55 metres up so Pip can wave', who: 'pip', line: 'I waved! Did you see? I was the one waving!' },
   mitten: { k: 'fetch', n: 1, s: 'Find a passenger\'s lost mitten', item: '#ff9d6b', who: 'wren', line: 'The left one! He has the right one! This is the best day of his life!' },
   rope: { k: 'fetch', n: 1, s: 'Rescue the velvet rope', item: '#d8404f', who: 'registrar', line: 'The rope. You brought it back. I am not crying. I am processing.' },
   pen: { k: 'fetch', n: 1, s: 'Find the pen that draws moustaches', item: '#7fd6c2', who: 'idris', line: 'So that is who it was. My grandfather. He looks good with a moustache.' },
