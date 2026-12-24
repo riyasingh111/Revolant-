@@ -279,7 +279,7 @@ function mobAssets() {
   MM.shell = rim(new THREE.MeshStandardMaterial({ color: 0x1b1822, roughness: 0.16, metalness: 0.05 })); MM.shell.userData.glass = true;
   MM.eye = glow('#fffbe8', 1.15); MM.pupil = glow('#0b0612', 1); MM.tie = std('#ff3d5e', 0.6, 0); MM.card = glow('#ffffff', 1); G.ball = new THREE.SphereGeometry(1, 18, 14); G.box = new THREE.BoxGeometry(1, 1, 1);
   { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 128; c.height = 96; x.fillStyle = '#ff3d5e'; x.fillRect(0, 0, 128, 96); x.fillStyle = '#fff'; x.fillRect(5, 28, 118, 63); x.font = '22px Impact'; x.textAlign = 'center'; x.fillText('HELLO, I AM', 64, 22); x.fillStyle = '#0b0612'; x.font = '56px Impact'; x.fillText('No. 4', 64, 80); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; MM.badge = new THREE.MeshBasicMaterial({ map: t }); }
-  MM.husk = glow('#ff5a2a', 2.6); MM.lancer = glow('#c8f04a', 2.2); MM.warden = glow('#ff3b3b', 2.8); MM.hit = glow('#ffffff', 3); MM.ice = glow('#9be8a0', 1.6); MM.c_husk = molten('#ff5a2a', 3.4); MM.c_lancer = molten('#b8f04a', 2.6); MM.c_warden = molten('#ff3b2b', 3.6);
+  MM.husk = glow('#ff5a2a', 2.6); MM.lancer = glow('#c8f04a', 2.2); MM.warden = glow('#ff3b3b', 2.8); MM.hit = glow('#ffffff', 3); MM.ice = glow('#9be8a0', 1.6); MM.c_husk = molten('#ff5a2a', 3.4); MM.c_lancer = molten('#b8f04a', 2.6); MM.c_warden = molten('#ff3b2b', 3.6); MM.c_ally = molten('#4fd0ff', 2.8); MM.armour = rim(new THREE.MeshStandardMaterial({ color: 0xb9c7cf, roughness: 0.42, metalness: 0.5 })); MM.gun = new THREE.MeshStandardMaterial({ color: 0x23282d, roughness: 0.4, metalness: 0.8 }); MM.stripe = glow('#4fd0ff', 1.8);
 }
 // A rival hero, wearing the same interface as a rift creature.
 export class Rival {
@@ -290,8 +290,8 @@ export class Rival {
 export class Mob {
   constructor(kind) {
     mobAssets(); this.kind = kind; this.flash = 0; this.act = 9;
-    const g = this.root = new THREE.Group(), n = this.body = new THREE.Group(); g.add(n);
-    const sh = (x, y, z, sx, sy, sz, rx = 0, rz = 0, p = n) => { const m = new THREE.Mesh(G.shard, MM.shell); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, 0, rz); m.castShadow = true; p.add(m); return m; };
+    const g = this.root = new THREE.Group(), n = this.body = new THREE.Group(), skin = kind === 'ally' ? MM.armour : MM.shell; g.add(n);
+    const sh = (x, y, z, sx, sy, sz, rx = 0, rz = 0, p = n) => { const m = new THREE.Mesh(G.shard, skin); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, 0, rz); m.castShadow = true; p.add(m); return m; };
     this.core = new THREE.Mesh(G.core, MM['c_' + kind]); this.core.position.set(0, 1.25, 0); n.add(this.core);
     this.legs = [];
     if (kind === 'lancer') {
@@ -303,6 +303,9 @@ export class Mob {
       this.jaw = sh(0, 1.98, -0.18, 0.17, 0.22, 0.24, 0.5);
       for (const s of [-1, 1]) { const l = new THREE.Group(); l.position.set(s * 0.2, 0.85, 0); sh(0, -0.4, 0, 0.12, 0.48, 0.14, 0, 0, l); n.add(l); this.legs.push(l); }
       this.arms = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * 0.55, 1.5, 0); sh(0, -0.35, -0.05, 0.11, 0.42, 0.13, 0.2, 0, l); sh(0, -0.9, -0.2, 0.06, 0.5, 0.12, 0.35, 0, l); n.add(l); return l; });
+    }
+    if (kind === 'ally') { // the city's own soldiers: same workshop, better employer
+      const b = (m, x, y, z, a, c, d, p = n) => { const o = new THREE.Mesh(G.box, m); o.position.set(x, y, z); o.scale.set(a, c, d); p.add(o); }; b(MM.gun, 0, -0.98, -0.42, 0.09, 0.14, 0.85, this.arms[1]); b(MM.gun, 0, -1.08, -0.2, 0.07, 0.2, 0.1, this.arms[1]); b(MM.stripe, 0, -0.93, -0.5, 0.1, 0.03, 0.4, this.arms[1]); b(MM.stripe, 0.42, 1.62, -0.2, 0.05, 0.22, 0.05); b(MM.stripe, -0.42, 1.62, -0.2, 0.05, 0.22, 0.05); b(MM.gun, 0, 1.45, 0.34, 0.42, 0.5, 0.2);
     }
     if (kind === 'warden') {
       n.scale.setScalar(4);

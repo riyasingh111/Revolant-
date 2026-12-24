@@ -19,7 +19,7 @@ const uNoise = (() => { const R = rng(4711), t = new THREE.DataTexture(Uint8Arra
 // Skip a flash light's whole calculation on pixels it does not reach (most of them, most of the time).
 { const c = THREE.ShaderChunk, k = c.lights_fragment_begin, i = k.indexOf('RE_Direct( directLight', k.indexOf('PointLight pointLight;')); if (i > 0) c.lights_fragment_begin = k.slice(0, i) + 'directLight.color *= 5. / max( 5., max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) );\n if ( directLight.visible ) ' + k.slice(i); }
 const RU = { uNoise, uSnow: { value: 0 }, uPale: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 }, uWet: { value: 1 }, uRelief: RELIEF, uPhoto: PHOTO };
-const WET = [1, 0.35, 0.5, 0, 0, 1];
+const WET = [1, 0.35, 0.5, 0, 0, 1, 0, 1];
 const REALM = [
   { sky: [1, 0, 0, 0], fog: 0x4c4a4e, den: 0.0042, sun: 0xffb27a, si: 4.2, a: 0x7f9bb4, b: 0x2e2824, hi: 0.35, u: [0, 0, 0] },
   { sky: [0, 1, 0, 0], fog: 0x12313a, den: 0.0042, sun: 0x9fd8ff, si: 1.6, a: 0x5aa79c, b: 0x2c3654, hi: 0.8, u: [1, 0, 0] },
@@ -27,6 +27,8 @@ const REALM = [
   { sky: [0, 0, 0, 1], fog: 0xb4bfbf, den: 0.0085, sun: 0xfff0d2, si: 2.0, a: 0xe3ecec, b: 0xc7b498, hi: 1.5, u: [0, 1, 0] },
   { sky: [0, 0, 0, 0], day: 1, fog: 0x8fd0ee, den: 0.002, sun: 0xfff1d8, si: 5, a: 0xa9cdea, b: 0xa89a8e, hi: 0.6, u: [0, 0, 0] },
   { sky: [0.5, 0.12, 0.75, 0], fog: 0x4a2c4c, den: 0.0025, sun: 0xffa0b4, si: 2.6, a: 0x8674b0, b: 0x4a2a34, hi: 0.5, u: [0, 0, 0.3] },
+  { sky: [0, 0, 0, 0], fog: 0x07080c, den: 0.0012, sun: 0xfff6ea, si: 3.4, a: 0x4a5f96, b: 0x22222a, hi: 0.22, u: [0, 0.55, 0] },
+  { sky: [0.22, 0, 0.55, 0], fog: 0x3a1040, den: 0.0062, sun: 0xff5fc0, si: 1.7, a: 0x4a7cff, b: 0x7a1c66, hi: 1.05, u: [0, 0, 0] },
 ];
 
 function skyMesh() {
@@ -35,7 +37,7 @@ function skyMesh() {
     uniforms: { uNoise, t: { value: 0 }, sun: { value: SUN }, flash: { value: 0 }, rm: { value: new THREE.Vector4(1, 0, 0, 0) }, day: { value: 0 } },
     vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `varying vec3 d;uniform float t,flash;uniform vec3 sun;uniform vec4 rm;uniform float day;${NOISE}
-    vec3 noon(vec3 n,float y){vec3 c=mix(vec3(.62,.86,.96),vec3(.05,.3,.78),smoothstep(0.,.65,y));float a=atan(n.x,n.z);
+    vec3 noon(vec3 n,float y){vec3 c=mix(vec3(.62,.86,.96),vec3(.05,.3,.78),smoothstep(0.,.65,y));float a=atan(n.x,n.z);a=abs(a)+.6*sin(a);
       for(int i=0;i<2;i++){float k=float(i);vec2 u=vec2(a*(2.2+k*1.3)+k*5.+t*.006*(k+1.),y*(5.-k));float top=.30-.10*k+.34*fbm(vec2(u.x,k*9.));float puff=fbm(u*2.6+vec2(0.,k*7.));float d=top-y+puff*.17-.08;float m=smoothstep(.0,.012,d);
         float lit=smoothstep(.02,.03,fbm(u*2.6+vec2(.22,-.25+k*7.))-puff+.06);vec3 cc=mix(vec3(.52,.66,.9),vec3(1.,.99,.96),lit);cc=mix(cc,vec3(1.,.86,.88),smoothstep(.2,.0,y)*.5);c=mix(c,cc,m*smoothstep(-.02,.08,y+.02));}
       return c;}
@@ -57,7 +59,14 @@ function skyMesh() {
       return c;}
     vec3 after(vec3 n,float y){float s=max(n.y,0.);vec3 c=mix(vec3(.74,.7,.62),vec3(.42,.55,.6),smoothstep(0.,.8,y));vec2 u=n.xz/(n.y+.3);
       c=mix(c,vec3(.86,.8,.7),smoothstep(.35,.8,fbm(u*1.1+t*.01))*.6);c+=vec3(.55,.45,.28)*exp(-abs(length(u-vec2(0.,-1.1))-.62)*16.)*(.6+.4*fbm(u*6.));return c+vec3(.35,.3,.2)*pow(max(0.,dot(n,normalize(vec3(0.,.5,-1.)))),24.);}
-    void main(){vec3 n=normalize(d);float y=max(n.y,0.);
+    // No air: hard stars, and the world you left hanging over the roofs.
+    vec3 airless(vec3 n){vec3 c=vec3(.003,.004,.008)+stars(n,60.)*1.1+stars(n.zxy,130.)*.6+vec3(.05,.07,.12)*pow(fbm(n.xy*2.4+n.z),3.);
+      vec3 P=normalize(vec3(.3,.4,-1.)),X=normalize(cross(vec3(0.,1.,0.),P)),Y=cross(P,X);float w=dot(n,P);if(w>0.){vec2 q=vec2(dot(n,X),dot(n,Y))/w;float r=length(q)/.27;
+        vec3 L=normalize(vec3(-.75,.35,.5));if(r<1.){vec3 s=vec3(q/.27,sqrt(1.-r*r));float li=smoothstep(-.1,.9,dot(s,L));vec2 u=s.xy/(.6+s.z)*3.;float land=smoothstep(.49,.53,fbm(u+4.)),cl=smoothstep(.45,.75,fbm(u*1.7+vec2(t*.004,9.)));
+          vec3 g=mix(vec3(.02,.1,.28),mix(vec3(.09,.2,.07),vec3(.38,.29,.16),fbm(u*2.)),land);g=mix(g,vec3(.9),cl*.85);c=g*li*1.7+vec3(.25,.5,1.)*pow(r,5.)*li*.7+vec3(1.,.6,.25)*step(.72,vn(u*17.))*land*(1.-smoothstep(0.,.12,li))*.7;}
+        c+=vec3(.25,.5,1.)*exp(-max(r-1.,0.)*16.)*step(1.,r)*.5*smoothstep(-1.,1.,dot(normalize(q),L.xy));}
+      float g=max(dot(n,sun),0.);return c+vec3(1.,.96,.88)*(pow(g,2600.)*9.+pow(g,90.)*.35);}
+    void main(){vec3 n=normalize(d);float y=max(n.y,0.),none=max(0.,1.-1.8*(rm.x+rm.y+rm.z+rm.w+day));
       vec3 c=vec3(0.); if(rm.x>.001){c=mix(vec3(.74,.42,.27),vec3(.24,.3,.36),smoothstep(0.,.2,y));
       c=mix(c,vec3(.035,.085,.12),smoothstep(.15,.75,y));
       float s=max(dot(n,sun),0.);
@@ -67,7 +76,7 @@ function skyMesh() {
       vec3 cc=mix(vec3(.09,.13,.16),vec3(1.,.5,.28),pow(s,2.)*.8+.12*ed);
       c=mix(c,cc,cl*smoothstep(.02,.2,n.y)*.8);
       c+=flash*vec3(.5,.65,.7)*(.3+cl);
-      c*=rm.x;} if(rm.y>.001)c+=aurora(n,y)*rm.y; if(rm.z>.001)c+=ending(n,y)*rm.z; if(rm.w>.001)c+=after(n,y)*rm.w; if(day>.001)c+=noon(n,y)*day;
+      c*=rm.x;} if(rm.y>.001)c+=aurora(n,y)*rm.y; if(rm.z>.001)c+=ending(n,y)*rm.z; if(rm.w>.001)c+=after(n,y)*rm.w; if(day>.001)c+=noon(n,y)*day; if(none>.001)c+=airless(n)*none;
       gl_FragColor=vec4(c,1.);}`,
   }));
 }
@@ -337,7 +346,7 @@ export function buildWorld(scene, renderer, city) {
     loom(y) { loom = y; }, // how close the second city hangs
     snap() { snap = true; }, // change realm at once instead of drifting
     ambient(fx, f) { // snow, embers or drifting petals around the player
-      if (!realm) return; for (let k = 0; k < (realm === 1 ? 4 : 2); k++) { const x = f.x + (Math.random() - 0.5) * 44, z = f.z + (Math.random() - 0.5) * 44; if (realm === 1) fx.spark(x, f.y + 5 + Math.random() * 12, z, 1.5, -2, 0.6, '#dff2ff', 0.13, 4, 2.6); else if (realm === 2) fx.spark(x, f.y + Math.random() * 3, z, 0, 3 + Math.random() * 3, 0, '#ff8a4a', 0.15, 3, -2); else if (realm === 4) { if (k) fx.spark(x, f.y + 3 + Math.random() * 7, z, 2.4, -0.6, 0.8, '#ff9fc0', 0.17, 3.5, 0.35); } else fx.spark(x, f.y + Math.random() * 9, z, 0.6, 0.4, 0.3, '#fff0c4', 0.2, 4, -0.25); }
+      if (!realm) return; if (realm === 7) return; for (let k = 0; k < (realm === 1 ? 4 : 2); k++) { const x = f.x + (Math.random() - 0.5) * 44, z = f.z + (Math.random() - 0.5) * 44; if (realm === 1) fx.spark(x, f.y + 5 + Math.random() * 12, z, 1.5, -2, 0.6, '#dff2ff', 0.13, 4, 2.6); else if (realm === 2) fx.spark(x, f.y + Math.random() * 3, z, 0, 3 + Math.random() * 3, 0, '#ff8a4a', 0.15, 3, -2); else if (realm === 4) { if (k) fx.spark(x, f.y + 3 + Math.random() * 7, z, 2.4, -0.6, 0.8, '#ff9fc0', 0.17, 3.5, 0.35); } else fx.spark(x, f.y + Math.random() * 9, z, 0.6, 0.4, 0.3, '#fff0c4', 0.2, 4, -0.25); }
     },
     sun, shared: RU, sky: REALM, close: false,
     thunder: null,
@@ -345,7 +354,7 @@ export function buildWorld(scene, renderer, city) {
       groves?.children.forEach(m => { const c = m.boundingSphere.center, near = Math.hypot(c.x - focus.x, c.z - focus.z) < 78; m.geometry = near ? groves.near : groves.far; m.castShadow = near; });
       sky.position.copy(focus); sky.material.uniforms.t.value = t; RU.uTime.value = t;
       { const R = REALM[realm], k = snap ? 1 : 1 - Math.exp(-1.3 * dt); if (twin) { const y = realm === 5 ? loom : 620; twin.position.y += (y - twin.position.y) * (snap ? 1 : 1 - Math.exp(-0.9 * dt)); twin.visible = twin.position.y < 560; } snap = false; sky.material.uniforms.rm.value.lerp(v4.set(...R.sky), k); sky.material.uniforms.day.value += ((R.day || 0) - sky.material.uniforms.day.value) * k; scene.fog.color.lerp(cc.set(R.fog), k); scene.fog.density += (R.den - scene.fog.density) * k; sun.color.lerp(cc.set(R.sun), k); sun.intensity += (R.si - sun.intensity) * k; hemi.color.lerp(cc.set(R.a), k); hemi.groundColor.lerp(cc.set(R.b), k); hemi.intensity += (R.hi - hemi.intensity) * k; ['uSnow', 'uPale', 'uCrack'].forEach((n, i) => { RU[n].value += (R.u[i] - RU[n].value) * k; }); RU.uWet.value += (WET[realm] - RU.uWet.value) * k; }
-      nextFlash -= dt; if (nextFlash < 0 && realm % 2 === 0) { nextFlash = 18 + Math.random() * 30; flash = 1; this.thunder?.(); }
+      nextFlash -= dt; if (nextFlash < 0 && [0, 2, 4, 7].includes(realm)) { nextFlash = 18 + Math.random() * 30; flash = 1; this.thunder?.(); }
       flash = Math.max(0, flash - dt * 2.4); sky.material.uniforms.flash.value = flash * (0.6 + 0.4 * Math.sin(t * 60));
       // Snap the shadow frustum so edges do not shimmer while moving.
       const wide = this.close ? 15 : this.reach || 46; if (sun.shadow.camera.right !== wide) { Object.assign(sun.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = this.close ? 0.02 : 0.05; }

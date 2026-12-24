@@ -28,7 +28,7 @@ export class FX {
       vertexShader: 'uniform float uToon;attribute float size;attribute vec3 color;varying vec3 vc;void main(){vc=color;vec4 m=modelViewMatrix*vec4(position,1.);gl_PointSize=min(size*420./max(.5,-m.z),90.);gl_Position=projectionMatrix*m;vc*=mix(.6*smoothstep(.6,5.,-m.z),1.,uToon);}',
       fragmentShader: 'varying vec3 vc;void main(){float d=length(gl_PointCoord-.5);float a=smoothstep(.5,.0,d);gl_FragColor=vec4(vc*(a*a+.8*smoothstep(.16,.0,d)),1.);}',
     }));
-    pts.frustumCulled = false; scene.add(pts);
+    pts.frustumCulled = false; scene.add(pts); this.pts = pts; this.free = false;
     this.geos = { ring: new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), ball: new THREE.SphereGeometry(1, 24, 16), cyl: new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), disc: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), spike: new THREE.ConeGeometry(1, 1, 5).translate(0, 0.5, 0), rock: new THREE.IcosahedronGeometry(1, 0), sheet: new THREE.PlaneGeometry(1, 1.3), wing: new THREE.ConeGeometry(0.16, 0.4, 3).rotateX(-Math.PI / 2) };
     this.stone = new THREE.MeshStandardMaterial({ color: 0x57524c, roughness: 0.95, flatShading: true });
     this.paper = new THREE.MeshStandardMaterial({ color: 0xf3ead6, roughness: 0.9, side: THREE.DoubleSide }); this.paper2 = new THREE.MeshStandardMaterial({ color: 0xc8385a, roughness: 0.9, side: THREE.DoubleSide });
@@ -36,6 +36,8 @@ export class FX {
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 26, 1.8); l.t = 0; scene.add(l); return l; });
   }
 
+  // Into another scene and back. In open space nothing falls and there is no floor.
+  move(scene, free) { for (const o of this.list) { o.m?.removeFromParent(); if (o.m && !o.keepMat) o.m.material.dispose(); } this.list = []; this.life.fill(0); this.scene = scene; this.free = free; scene.add(this.pts, ...this.lights); }
   spark(x, y, z, vx, vy, vz, color, size = 0.3, life = 0.6, grav = 0) {
     const i = this.i = (this.i + 1) % MAX, j = i * 3, c = this.tc ||= new THREE.Color();
     if (color !== this.lastC) { c.set(color); this.lastC = color; }
@@ -44,7 +46,7 @@ export class FX {
     this.life[i] = this.max[i] = life; this.size[i] = size; this.g[i] = grav;
   }
   burst(p, color, n = 30, sp = 8, size = 0.3, life = 0.6, grav = 9) {
-    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, u = Math.random() * 2 - 1, s = sp * (0.3 + Math.random()), q = Math.sqrt(1 - u * u); this.spark(p.x, p.y, p.z, Math.cos(a) * q * s, Math.abs(u) * s, Math.sin(a) * q * s, color, size * (0.5 + Math.random()), life * (0.5 + Math.random()), grav); }
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, u = Math.random() * 2 - 1, s = sp * (0.3 + Math.random()), q = Math.sqrt(1 - u * u); this.spark(p.x, p.y, p.z, Math.cos(a) * q * s, (this.free ? u : Math.abs(u)) * s, Math.sin(a) * q * s, color, size * (0.5 + Math.random()), life * (0.5 + Math.random()), grav); }
   }
   light(p, color, power = 60, t = 0.35) {
     const l = this.lights.reduce((a, b) => (a.t < b.t ? a : b)); l.position.copy(p); l.position.y += 1; l.color.set(color); l.t = l.d = t; l.pw = power * 0.2;
@@ -88,9 +90,9 @@ export class FX {
     for (let i = 0; i < MAX; i++) {
       if (this.life[i] <= 0) { this.s[i] = 0; continue; }
       this.life[i] -= dt; const j = i * 3, f = Math.max(0, this.life[i] / this.max[i]), dr = 1 - dt * 1.6;
-      this.v[j] *= dr; this.v[j + 1] = this.v[j + 1] * dr - this.g[i] * dt; this.v[j + 2] *= dr;
+      this.v[j] *= dr; this.v[j + 1] = this.v[j + 1] * dr - (this.free ? 0 : this.g[i] * dt); this.v[j + 2] *= dr;
       this.p[j] += this.v[j] * dt; this.p[j + 1] += this.v[j + 1] * dt; this.p[j + 2] += this.v[j + 2] * dt;
-      if (this.g[i] > 0 && this.p[j + 1] < 0.05) { this.p[j + 1] = 0.05; this.v[j + 1] *= -0.35; }
+      if (!this.free && this.g[i] > 0 && this.p[j + 1] < 0.05) { this.p[j + 1] = 0.05; this.v[j + 1] *= -0.35; }
       this.c[j] = this.rgb[j] * f * 1.7; this.c[j + 1] = this.rgb[j + 1] * f * 1.7; this.c[j + 2] = this.rgb[j + 2] * f * 1.7; this.s[i] = this.size[i] * (0.5 + 0.5 * f);
     }
     for (const n of ['position', 'color', 'size']) this.geo.attributes[n].needsUpdate = true;
