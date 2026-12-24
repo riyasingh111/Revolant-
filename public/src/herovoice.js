@@ -12,7 +12,7 @@ let ctx, loaded;
 
 export async function heroVoice(stream, hero) {
   ctx ||= new AudioContext(); await ctx.resume();
-  loaded ||= ctx.audioWorklet.addModule('/src/pitch-worklet.js'); await loaded;
+  loaded ||= ctx.audioWorklet.addModule(new URL('./pitch-worklet.js', import.meta.url)); await loaded;
   const f = FX[hero], nodes = [], keep = [], add = n => { nodes.at(-1).connect(n); nodes.push(n); return n; };
   nodes.push(ctx.createMediaStreamSource(stream));
   add(new AudioWorkletNode(ctx, 'pitch', { processorOptions: { ratio: f.ratio }, outputChannelCount: [1] }));

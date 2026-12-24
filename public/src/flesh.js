@@ -12,7 +12,7 @@ const WHO = { tidewire: 'f', lumoth: 'f', galewright: 'f', cinderjack: 'm', basa
 // ---------- Files ----------
 const files = new Map();
 async function fetchModel(name) {
-  const r = await fetch('/models/' + name + '.bin'); if (!r.ok) throw new Error('Missing model ' + name);
+  const r = await fetch(new URL('../models/' + name + '.bin', import.meta.url)); if (!r.ok) throw new Error('Missing model ' + name);
   const b = await r.arrayBuffer(), [n, t] = new Uint32Array(b, 0, 2); let o = 8; const take = (T, k) => { const a = new T(b, o, k); o += a.byteLength; return a; };
   files.set(name, { n, P: take(Float32Array, n * 3), N: take(Int8Array, n * 4), J: take(Uint8Array, n * 4), W: take(Uint8Array, n * 4), I: take(Uint16Array, t) });
 }

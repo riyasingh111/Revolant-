@@ -17,6 +17,7 @@ import { Story, PEOPLE } from './story.js';
 import { Cinema } from './cinema.js';
 import { SEASON2, DINNER, DATE, WORDS } from './horizon.js';
 import { findAnchor, hook, swingStep, letGo } from './swing.js';
+import { LocalSocket } from './local.js';
 import { icon } from './icons.js';
 import { Sound } from './audio.js';
 import { Voice } from './voice.js';
@@ -380,14 +381,16 @@ function stepCamera(dt) {
 }
 
 // ---------- Network ----------
+// Where matches run: empty is the server that sent this page, a wss:// address is another one, 'none' is this browser.
+const SERVER = document.querySelector('meta[name=game-server]')?.content || '', ALONE = SERVER === 'none';
 function join(mode, extra) {
-  if (S.film) return; if (!extra) { S.run = null; world.loom(275); }
+  if (S.film) return; if (ALONE) mode = 'solo'; if (!extra) { S.run = null; world.loom(275); }
   const code = $('#code').value.trim();
   if (mode === 'join' && code.length !== 5) { $('#msg').textContent = 'Type the 5-letter code your friend sent you.'; $('#code').focus(); return; }
   snd.start(); snd.play('ui'); store.set('name', $('#name').value); store.set('hero', pick);
   $('#msg').textContent = 'Entering the city...';
   const old = ws; ws = null; old?.close();
-  const sock = ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play');
+  const sock = ws = ALONE ? new LocalSocket() : new WebSocket(SERVER || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play');
   sock.onopen = () => send({ t: 'join', mode, code, name: $('#name').value, hero: pick, crew: S.crew, versus: $('[name=rule]:checked').value === 'versus', realm: +$('#realm').value, ...extra });
   sock.onmessage = e => { if (sock === ws) on(JSON.parse(e.data)); };
   sock.onclose = () => { if (sock !== ws) return; const was = S.playing; leave(); $('#msg').textContent = was ? 'The connection dropped. Join again when you are ready.' : 'The game server is not answering.'; };
@@ -561,7 +564,7 @@ addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; }); $
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.playing && !S.chat && !S.dead && !S.menu && !S.phone && !S.comic && !S.film && !story.busy) menu(true); });
 $('#phonebtn').onclick = () => phone(true); $('#cambtn').onclick = $('#camgo').onclick = toggleCam; $('#phoneclose').onclick = () => phone(false); $('#realm').onchange = e => { world.setRealm(+e.target.value); };
 $('#resume').onclick = () => menu(false); $('#leave').onclick = leave; $('#again').onclick = () => send({ t: 'respawn' }); $('#mic').onclick = toggleMic; $('#camtoggle').onclick = toggleCam;
-$('#invite').onclick = async () => { const u = location.origin + '/?room=' + S.room.code; try { await navigator.clipboard.writeText(u); put($('#invite'), 'Link copied'); } catch { put($('#invite'), u); } setTimeout(() => put($('#invite'), 'Copy invite link'), 5000); };
+$('#invite').onclick = async () => { const u = location.origin + location.pathname + '?room=' + S.room.code; try { await navigator.clipboard.writeText(u); put($('#invite'), 'Link copied'); } catch { put($('#invite'), u); } setTimeout(() => put($('#invite'), 'Copy invite link'), 5000); };
 $('#vol').value = snd.vol; $('#vol').oninput = e => { snd.setVolume(+e.target.value); store.set('vol', e.target.value); };
 $('#sens').value = store.get('sens', 1); $('#sens').oninput = e => store.set('sens', e.target.value);
 $('#narr').checked = snd.voiceOn; $('#narr').onchange = e => { snd.voiceOn = e.target.checked; store.set('narr', e.target.checked ? '1' : '0'); if (!snd.voiceOn) speechSynthesis.cancel(); };
@@ -591,6 +594,10 @@ story.changed = () => { if (!S.playing) drawHome(); };
 $('#gfx').value = gfx; $('#gfx').onchange = e => { gfx = e.target.value; scale = 1; store.set('gfx', gfx); resize(); };
 $('#name').value = store.get('name', ''); $('#code').value = (new URLSearchParams(location.search).get('room') || '').slice(0, 5).toUpperCase();
 document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => join(b.dataset.mode); });
+if (ALONE) { // files only: say so instead of offering buttons that cannot work
+  for (const k of ['.t4 > .seg', '#crew-pick', '.t4 .two', '.t4 .join']) $(k).style.display = 'none'; $('#code').value = '';
+  $('.t4').append(el('p', 'This version plays solo: the story, the cup and the free city. Playing with friends needs a game server.'));
+}
 $('#play').onsubmit = e => { e.preventDefault(); join($('#code').value ? 'join' : 'world'); };
 if ($('#code').value) $('#msg').textContent = 'Your friend is waiting. Pick a hero, then Join friend.';
 

@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "pages": "node tools/pages.mjs",
     "test": "node --test --test-concurrency=2 test/game.test.js test/modes.test.js test/horizon.test.js"
   },
   "dependencies": {

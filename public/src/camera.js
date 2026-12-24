@@ -1,6 +1,7 @@
 // Webcam body control. All tracking runs on this computer; no picture is ever sent anywhere.
 import { Gestures } from './gestures.js';
 
+const POSE = new URL('../lib/pose/', import.meta.url).href;
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26]];
 
 export class BodyCam {
@@ -12,14 +13,14 @@ export class BodyCam {
     try {
       if (!window.Pose) await new Promise((ok, no) => {
         const s = document.createElement('script');
-        s.src = '/lib/pose/pose.js'; s.onload = ok; s.onerror = () => no(new Error('Could not load body tracking.'));
+        s.src = POSE + 'pose.js'; s.onload = ok; s.onerror = () => no(new Error('Could not load body tracking.'));
         document.head.append(s);
       });
       this.video = document.createElement('video');
       Object.assign(this.video, { srcObject: stream, muted: true, playsInline: true });
       await this.video.play();
       if (!this.pose) {
-        this.pose = new window.Pose({ locateFile: f => '/lib/pose/' + f });
+        this.pose = new window.Pose({ locateFile: f => POSE + f });
         this.pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.6, minTrackingConfidence: 0.5 });
         this.pose.onResults(r => this.result(r));
       }

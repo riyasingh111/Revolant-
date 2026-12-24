@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VOLTHAVEN</title>
+<meta name="game-server" content="">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%2310262d' d='M0 0h32v32H0z'/><path fill='%23ffb02e' d='M5 6h7l5 13 4-13h6l-8 21h-5z'/></svg>">
-<link rel="stylesheet" href="/style.css">
-<link rel="stylesheet" href="/comic.css">
-<link rel="stylesheet" href="/film.css">
-<link rel="stylesheet" href="/real.css">
-<script type="importmap">{"imports":{"three":"/lib/three/three.module.js","three/addons/":"/lib/addons/"}}</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="comic.css">
+<link rel="stylesheet" href="film.css">
+<link rel="stylesheet" href="real.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -97,6 +98,6 @@
     <footer><button id="resume" class="big" type="button">Back to the city</button><button id="leave" class="quiet" type="button">Leave</button></footer>
   </div>
 </div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

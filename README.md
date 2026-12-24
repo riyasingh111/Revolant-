@@ -79,3 +79,7 @@ By default only this computer can connect. To play over the internet, put the fo
 - `flesh.js` puts those bodies on the characters: skin, eyes, hair, cloth, expressions and blinking. `surface.js` makes the weave, leather, metal, stone and brick grain. No downloaded art is used.
 - `street.js` has the cars, trees and passers-by; `world.js` the buildings, road and sky; `air.js` the contact shadows, wet-road reflections, haze and lens focus.
 - Tab, then Art style, switches between Realistic and Comic ink. Graphics: Fast turns off contact shadows and reflections on slower computers.
+
+## GitHub Pages
+
+`npm run pages` builds `dist/`, the game as plain files. The `gh-pages` branch holds that build. Matches run in the player's browser (`local.js` runs the same rules as the server, from `rooms.js`), so the story, the cup and the free city work with no server. Friends, public matches and voice need `server.js` running somewhere: build with `node tools/pages.mjs wss://your-server/play` and start that server with `PUBLIC_HOST` set to the host name of the page.
