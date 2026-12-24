@@ -73,6 +73,8 @@ export class Sound {
       case 'thunder': this.noise(3.4, 0.3 * v, 260, 40); break;
       case 'zap': this.noise(0.28, 0.6 * v, 9000, 900, 2, 'highpass'); this.tone(1600, 60, 0.22, 0.3 * v, 'sawtooth'); this.noise(0.9, 0.4 * v, 500, 60, 0.8, 'lowpass', 0.08); break;
       case 'paper': for (let i = 0; i < 6; i++) this.noise(0.09, 0.3 * v, 5000 - i * 400, 2200, 1.5, 'bandpass', i * 0.055); break;
+      case 'moo': this.tone(118, 172, 0.35, 0.34 * v, 'sawtooth'); this.tone(172, 96, 1.25, 0.34 * v, 'sawtooth', 0.32); this.tone(236, 200, 1.4, 0.1 * v, 'triangle', 0.1); break;
+      case 'cluck': for (let i = 0; i < 4; i++) this.tone(i === 3 ? 620 : 760, i === 3 ? 1150 : 420, i === 3 ? 0.22 : 0.07, 0.16 * v, 'square', i * 0.11); break;
       case 'ui': this.tone(700, 900, 0.06, 0.12, 'triangle'); break;
     }
   }
@@ -131,8 +133,8 @@ export class Sound {
   // Comic and rival lines, queued so a page reads in order.
   as(who, s) {
     if (!this.voiceOn || this.low || !('speechSynthesis' in window)) return;
-    const ids = ['tidewire', 'cinderjack', 'lumoth', 'basalt', 'vex', 'galewright', 'manyfold', 'husk', 'warden', 'lancer', 'registrar', 'wren', 'idris', 'mika', 'narrator', 'nan', 'pip'], i = Math.max(0, ids.indexOf(who)), all = this.voices().all;
-    const u = new SpeechSynthesisUtterance(s); Object.assign(u, { pitch: [1.15, 0.8, 1.4, 0.3, 0.95, 0.75, 1.3, 1.9, 0.1, 0.45, 0.6, 1.2, 0.9, 1.35, 0.7, 0.8, 1.75][i], rate: [1.1, 1.15, 1.15, 0.85, 1, 0.95, 1.2, 1.3, 0.7, 0.85, 0.95, 1.1, 1.05, 1.25, 1, 0.88, 1.2][i], volume: Math.min(1, this.vol + 0.1), voice: all[i % (all.length || 1)] || null }); speechSynthesis.speak(u);
+    const ids = ['tidewire', 'cinderjack', 'lumoth', 'basalt', 'vex', 'galewright', 'manyfold', 'husk', 'warden', 'lancer', 'registrar', 'wren', 'idris', 'mika', 'narrator', 'nan', 'pip', 'mom'], i = Math.max(0, ids.indexOf(who)), all = this.voices().all;
+    const u = new SpeechSynthesisUtterance(s); Object.assign(u, { pitch: [1.15, 0.8, 1.4, 0.3, 0.95, 0.75, 1.3, 1.9, 0.1, 0.45, 0.6, 1.2, 0.9, 1.35, 0.7, 0.8, 1.75, 1.25][i], rate: [1.1, 1.15, 1.15, 0.85, 1, 0.95, 1.2, 1.3, 0.7, 0.85, 0.95, 1.1, 1.05, 1.25, 1, 0.88, 1.2, 1.22][i], volume: Math.min(1, this.vol + 0.1), voice: all[i % (all.length || 1)] || null }); speechSynthesis.speak(u);
   }
   bark(hero, s) {
     const all = this.voices().all, i = ['tidewire', 'cinderjack', 'lumoth', 'basalt', 'vex', 'galewright', 'manyfold'].indexOf(hero);

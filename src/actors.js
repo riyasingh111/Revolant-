@@ -19,7 +19,7 @@ const CIVIL = {
 };
 export const isPerson = id => Object.hasOwn(CIVIL, id);
 export { TOON };
-const lookOf = id => HEROES[id] || CIVIL[id];
+const MOM = { suit: '#a8324a', trim: '#f1dfc0', color: '#ff9db8' }, lookOf = id => HEROES[id] || CIVIL[id] || MOM, isMom = id => id.startsWith('mom-');
 
 function rim(m) {
   m.userData.rim = true;
@@ -55,8 +55,8 @@ export class Hero {
     const h = lookOf(id), g = this.root = new THREE.Group();
     this.hero = id; this.phase = 0; this.swing = 9; this.w = { run: 0, air: 0, climb: 0, fly: 0, mourn: 0, cheer: 0, hold: 0 };
     const suit = rim(std(h.suit, 0.6, 0.1)), trim = rim(std(h.trim, 0.32, 0.45)), light = this.light = glow(h.color, 1.9);
-    const civil = !!CIVIL[id]; this.eyes = []; this.brows = [];
-    const bulk = { tidewire: 0.95, cinderjack: 1.06, lumoth: 0.9, basalt: 1.32, vex: 0.92, galewright: 1.0, manyfold: 0.94, registrar: 0.98, wren: 0.88, idris: 1.0, mika: 0.87, nan: 0.98, pip: 0.84 }[id]; this.bulk = bulk; this.size = { nan: 0.92, pip: 0.76 }[id] || 1;
+    const mom = isMom(id), civil = mom || !!CIVIL[id]; this.eyes = []; this.brows = [];
+    const bulk = { tidewire: 0.95, cinderjack: 1.06, lumoth: 0.9, basalt: 1.32, vex: 0.92, galewright: 1.0, manyfold: 0.94, registrar: 0.98, wren: 0.88, idris: 1.0, mika: 0.87, nan: 0.98, pip: 0.84 }[id] || 0.97; this.bulk = bulk; this.size = { nan: 0.92, pip: 0.76 }[id] || (mom ? 0.95 : 1);
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
     const grp = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
 
@@ -109,9 +109,14 @@ export class Hero {
       this.cape = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 1.12, 10, 12).translate(0, -0.56, 0), rim(new THREE.MeshStandardMaterial({ color: 0x8f2f3a, roughness: 0.8, side: THREE.DoubleSide }))); this.cape.position.set(0, 0.485, 0.205); this.cape.castShadow = true; this.spine.add(this.cape); this.capeBase = this.cape.geometry.attributes.position.array.slice();
     } else if (id === 'manyfold') {
     } else if (civil) {
-      if (id !== 'pip') { const shirt = std({ wren: '#c9b48c', idris: '#c9ccc4', mika: '#c4a486', nan: '#cfc2aa', registrar: '#dcdcd6' }[id], 0.85, 0); shirt.userData.rim = true; add(this.spine, new THREE.TorusGeometry(0.069, 0.0135, 12, 40).rotateX(Math.PI / 2).scale(1, 1.5, 1.06), shirt, 0, 0.527, 0.004).rotation.x = 0.12; add(this.spine, new THREE.TorusGeometry(0.094, 0.017, 12, 40, 5.0).rotateZ(Math.PI / 2 - 2.5).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1.12, 1.7, 0.98), suit, 0, 0.512, 0.014).rotation.x = 0.2; }
+      if (id !== 'pip') { const shirt = std({ wren: '#c9b48c', idris: '#c9ccc4', mika: '#c4a486', nan: '#cfc2aa', registrar: '#dcdcd6' }[id] || '#f1dfc0', 0.85, 0); shirt.userData.rim = true; add(this.spine, new THREE.TorusGeometry(0.069, 0.0135, 12, 40).rotateX(Math.PI / 2).scale(1, 1.5, 1.06), shirt, 0, 0.527, 0.004).rotation.x = 0.12; add(this.spine, new THREE.TorusGeometry(0.094, 0.017, 12, 40, 5.0).rotateZ(Math.PI / 2 - 2.5).rotateX(Math.PI / 2).rotateY(Math.PI).scale(1.12, 1.7, 0.98), suit, 0, 0.512, 0.014).rotation.x = 0.2; }
       const hr = this.hair; hr.roughness = 0.6;
       if (id === 'wren' || id === 'idris') ;
+      else if (mom) { // rollers in her hair, and the slipper
+        this.bun(id, 0, 0.1, 0.1, 0.036); const pink = std('#ff8fb4', 0.55, 0), pin = std('#ffe3ec', 0.5, 0), foam = std('#ff6f9f', 0.9, 0), sole = std('#5a3040', 0.8, 0), roll = new THREE.CylinderGeometry(0.021, 0.021, 0.062, 14).rotateZ(Math.PI / 2), cap = new THREE.CylinderGeometry(0.0225, 0.0225, 0.008, 14).rotateZ(Math.PI / 2);
+        for (const [x, y, z] of [[0, 0.118, -0.045], [0, 0.132, 0.005], [-0.058, 0.098, -0.02], [0.058, 0.098, -0.02], [-0.06, 0.1, 0.035], [0.06, 0.1, 0.035]]) { add(this.head, roll.clone(), pink, x, y, z).rotation.z = -x * 9; for (const s of [-1, 1]) add(this.head, cap.clone(), pin, x + s * 0.028, y - x * s * 0.25, z).rotation.z = -x * 9; }
+        roll.dispose(); cap.dispose(); const sl = this.slipper = grp(this.R.hand, 0, -0.22, -0.02), oval = r => new THREE.CylinderGeometry(r, r, 0.035, 28).scale(1, 1, 2.35).rotateX(Math.PI / 2); add(sl, oval(0.078).rotateX(0), foam); const under = add(sl, oval(0.08), sole, 0, 0, 0.022); under.scale.z = 0.5; add(sl, new THREE.TorusGeometry(0.072, 0.026, 10, 22, Math.PI).rotateX(Math.PI / 2), pink, 0, -0.07, -0.012); add(sl, new THREE.SphereGeometry(0.034, 14, 10), pin, 0, -0.07, -0.1);
+      }
       else if (id === 'nan') { this.bun(id, 0, 0.1, 0.1, 0.038); const wire = std('#b89048', 0.25, 0.9); for (const s of [-1, 1]) { add(this.head, new THREE.TorusGeometry(0.0215, 0.0013, 8, 36), wire, s * 0.0325, 0.006, -0.107).rotation.y = -s * 0.22; add(this.head, new THREE.CylinderGeometry(0.0012, 0.0012, 0.105, 6).rotateX(Math.PI / 2), wire, s * 0.0655, 0.01, -0.05).rotation.y = s * 0.24; } add(this.head, new THREE.TorusGeometry(0.0115, 0.0013, 6, 14, Math.PI), wire, 0, 0.006, -0.112); }
       else if (id === 'pip') { this.head.scale.setScalar(1.34); add(this.spine, new THREE.TorusGeometry(0.1, 0.035, 8, 20).rotateX(1.35), suit, 0, 0.5, 0.04); }
       else if (id === 'registrar') { this.head.scale.set(1.08, 1.2, 1.08); add(this.R.hand, new THREE.CylinderGeometry(0.045, 0.045, 0.05, 14), std('#7a2f2f'), 0, -0.13, 0); add(this.R.hand, new THREE.CapsuleGeometry(0.018, 0.06, 4, 8), std('#2a2130'), 0, -0.07, 0); }

@@ -34,6 +34,12 @@ const skins = new Map(), bare = new THREE.DataTexture(new Uint8Array([255, 255, 
 async function fetchSkin(name) {
   try { const r = await fetch(new URL('../skins/' + name + '.jpg', import.meta.url)); if (!r.ok) throw new Error('Missing skin ' + name); const t = new THREE.Texture(await createImageBitmap(await r.blob())); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; skins.set(name, t); } catch (e) { console.warn(e.message); } // without it a face is one plain tone
 }
+// A mother for a hero: heads share their points, so hers is a mix of an older face and the hero's own.
+export function family(hero) {
+  const id = 'mom-' + hero; if (WHO[id]) return id; const mix = [['nan', 0.42], ['galewright', 0.28], [hero, 0.3]].map(([k, w]) => [files.get('head-' + k), w]), a = mix[0][0], P = new Float32Array(a.P.length), N = new Int8Array(a.N.length);
+  for (const [h, w] of mix) for (let i = 0; i < P.length; i++) P[i] += h.P[i] * w; for (let i = 0; i < N.length; i++) { let v = 0; for (const [h, w] of mix) v += h.N[i] * w; N[i] = Math.round(v); }
+  files.set('head-' + id, { ...a, P, N }); WHO[id] = 'fc'; SCAN[id] = 'mature'; SKIN[id] = hero === 'basalt' ? '#8f6248' : SKIN[hero]; HAIR[id] = { ...HAIR.nan, c: '#3a2a26' }; SUIT[id] = { a: '#a8324a', b: '#3a3550', c: '#d98aa6', line: '#f1dfc0', la: W.wool, lb: W.wool, ra: 0.95, rb: 0.9 }; return id;
+}
 export const loadPeople = () => Promise.all([loadScans(), fetchHeads(), ...Object.keys(MEAN).map(fetchSkin), ...['body-m', 'body-f', 'body-mc', 'body-fc', 'hand'].map(fetchModel)]);
 
 // ---------- Joints as they were while sculpting ----------

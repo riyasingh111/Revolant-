@@ -31,7 +31,8 @@ export const TWISTS = [
   { n: 'Black and White', line: 'Somebody forgot to pay the colour bill.', gray: 0.85, foe: 0.8, realm: 3 },
   { n: 'Lazy Sunday', line: 'The villains are awake. Technically.', foe: 0.6, realm: 4 },
 ];
-export const TASKS = ['drive', 'parcels', 'hold', 'chase', 'race'], STORIES = 3; // three stories for each, in gossip.js
+export const TASKS = ['drive', 'parcels', 'hold', 'chase', 'race', 'chore', 'rescue'], STORIES = 3, COUNT = { chore: 4 }; // stories for each, in gossip.js
+export const LOVES = ['wren', 'idris', 'mika'], CHORE = ['cow', 'washing', 'rubbish', 'hens'];
 export const PAY = { husk: 6, lancer: 9, warden: 120, rival: 150, copycat: 120, dart: 8, gunship: 25, mother: 250, wave: 40, task: 110, secret: 90, traitor: 200 };
 
 let nextId = 5e6;
@@ -46,7 +47,7 @@ export class Life {
     const mine = !this.r.versus && m.purse && typeof m.purse === 'object' ? m.purse : {}, n = v => (Number.isFinite(v) ? v : 0); p.cash = Math.max(0, Math.min(9999, Math.floor(n(mine.cash)))); p.gear = {};
     for (const k in GOODS) if (GOODS[k].max) { const v = Math.max(0, Math.min(GOODS[k].max, Math.floor(n(mine.gear?.[k])))); if (v) p.gear[k] = v; }
     if (!this.r.versus && !m.purse) p.gear.star = 1; // everybody starts with one
-    p.agentN = Math.max(0, Math.min(999, Math.floor(n(mine.agent)))); p.agent = null; p.agentT = this.r.time + 25; this.fit(p); p.hp = p.max;
+    p.agentN = Math.max(0, Math.min(999, Math.floor(n(mine.agent)))); p.agent = null; p.agentT = this.r.time + 25; p.momT = this.r.time + 6; p.love = LOVES.includes(m.love) ? m.love : ''; p.rel = p.love ? (m.dating ? 'love' : 'crush') : ''; p.passT = this.r.time + 40; this.fit(p); p.hp = p.max;
   }
   fit(p) { p.max = Math.round(HEROES[p.hero].hp * LIFE * (1 + 0.2 * (p.gear.heart || 0))); }
   gear(p, got) { this.tell(p, { t: 'gear', gear: p.gear, cash: p.cash, max: p.max, got }); }
@@ -63,13 +64,23 @@ export class Life {
   // ---------- Tasks between fights ----------
   spot(from, min, max) { let s = streetSpot(Math.random), best = s, off = 1e9; for (let i = 0; i < 300; i++) { const d = flat(s, from), miss = d < min ? min - d : d > max ? d - max : 0; if (miss < off) { off = miss; best = s; } if (!miss) break; s = streetSpot(Math.random); } return { x: r2(best.x), z: r2(best.z) }; }
   begin(k) {
-    const r = this.r, p = any(r.alive()); this.due = false; if (!p) return; if (!this.deck.length) this.deck = shuffle(TASKS); k ||= this.deck.pop(); const v = this.told[k] = ((this.told[k] ?? dice(STORIES)) + 1) % STORIES, T = this.task = { k, v, t: 75, got: 0, need: 1, pts: [], car: -1, mob: 0, feed: 2 };
+    const r = this.r, p = any(r.alive()); this.due = false; if (!p) return; if (!this.deck.length) this.deck = shuffle([...TASKS, 'chore']); k ||= this.deck.pop(); const many = COUNT[k] || STORIES, v = this.told[k] = ((this.told[k] ?? dice(many)) + 1) % many, T = this.task = { k, v, t: 75, got: 0, need: 1, pts: [], car: -1, mob: 0, feed: 2 };
     if (k === 'drive') { const a = this.spot(p, 22, 48); T.pts = [a, this.spot(a, 120, 210)]; T.need = 2; T.t = 110; }
     if (k === 'parcels') { T.need = 4; for (let i = 0; i < 4; i++) { let s; for (let j = 0; j < 12; j++) { s = this.spot(p, 26, 90); if (T.pts.every(q => flat(q, s) > 24)) break; } T.pts.push(s); } }
     if (k === 'hold') { T.pts = [this.spot(p, 26, 60)]; T.need = 100; T.t = 90; }
     if (k === 'chase') { const s = this.spot(p, 20, 34); r.spawn('husk', s.x, s.z); const m = [...r.mobs.values()].at(-1); m.hp = m.max = 150 + 60 * r.players.size; m.run = true; T.mob = m.id; T.t = 70; }
     if (k === 'race') { let s = p; T.need = 6; for (let i = 0; i < 6; i++) T.pts.push(s = this.spot(s, 38, 66)); T.t = 80; }
-    r.phase = 'task'; r.all({ t: 'task', s: 'go', k, v });
+    if (k === 'chore') {
+      T.t = 100; T.kind = CHORE[v]; T.x = { hero: p.hero }; T.wait = 0; T.pass = 11; T.for = p.id;
+      if (T.kind === 'cow') { const a = this.spot(p, 18, 40), b = this.spot(a, 34, 66); T.pts = [a, b, this.spot(b, 26, 50)]; T.need = 3; }
+      else if (T.kind === 'rubbish') { const a = this.spot(p, 18, 40), b = this.spot(a, 28, 50); T.pts = [a, b, this.spot(b, 28, 50)]; T.need = 3; }
+      else if (T.kind === 'hens') { const a = this.spot(p, 16, 30); T.need = 4; for (let i = 0; i < 4; i++) { const h = { x: a.x + (i % 2 ? 3 : -3), z: a.z + (i > 1 ? 3 : -3), dir: i * 1.6 }; collide(r.city, h, 0.4); T.pts.push(h); } }
+      else { T.need = 4; for (let i = 0; i < 4; i++) { let s; for (let j = 0; j < 12; j++) { s = this.spot(p, 18, 64); if (T.pts.every(q => flat(q, s) > 15)) break; } T.pts.push(s); } }
+    }
+    if (k === 'rescue') { // a villain runs off with somebody you know
+      const s = this.spot(p, 18, 30); T.x = { who: p.love || 'pip', rel: p.rel || 'friend', of: p.name }; T.need = 2; T.t = 95; r.spawn('husk', s.x, s.z); const m = [...r.mobs.values()].at(-1); m.hp = m.max = 150 + 60 * r.players.size; m.run = true; T.mob = m.id; for (let i = 0; i < 2 + r.players.size; i++) r.later(2.5 + i * 0.6, () => { if (this.task === T && !T.got) r.spawn(i % 3 ? 'husk' : 'lancer', s.x + i * 2 - 2, s.z + (i % 2) * 3); });
+    }
+    r.phase = 'task'; r.all({ t: 'task', s: 'go', k, v, ...T.x });
   }
   stepTask(dt) {
     const r = this.r, T = this.task, live = r.alive(); if (!r.players.size) return; T.t -= dt;
@@ -81,11 +92,25 @@ export class Life {
     else if (T.k === 'hold') {
       const s = T.pts[0], here = live.filter(p => flat(p, s) < 13 && p.y < 14).length; if (here) T.got = Math.min(100, T.got + dt * 2.7 * (1 + 0.15 * (here - 1))); if ((T.feed -= dt) < 0) { T.feed = 3.2; if (r.foes() < 4 + r.players.size * 2) { const a = Math.random() * 6.28, q = 24 + Math.random() * 10; r.spawn(Math.random() < 0.3 ? 'lancer' : 'husk', s.x + Math.cos(a) * q, s.z + Math.sin(a) * q); } }
     } else if (T.k === 'chase' && !r.mobs.has(T.mob)) T.got = 1;
+    else if (T.k === 'chore') this.stepChore(T, live, dt);
+    else if (T.k === 'rescue') {
+      if (!T.got) { const m = r.mobs.get(T.mob); if (m) T.last = { x: r2(m.x), z: r2(m.z) }; else { T.got = 1; T.pts = [T.last]; T.t = Math.max(T.t, 25); r.all({ t: 'task', s: 'on', k: T.k, v: T.v, at: [T.last.x, T.last.z], ...T.x }); } }
+      else if (live.some(p => flat(p, T.pts[0]) < 3.4 && p.y < 5)) T.got = 2;
+    }
     if (T.got >= T.need) this.finish(true); else if (T.t <= 0) this.finish(false);
+  }
+  stepChore(T, live, dt) {
+    const r = this.r, on = (s, by) => r.all({ t: 'task', s: 'on', k: T.k, v: T.v, left: T.need - T.got, at: [r2(s.x), r2(s.z)], by: by.id, got: T.got, ...T.x }); if (T.pass > 0 && (T.pass -= dt) <= 0) { const p = r.players.get(T.for); if (p) this.pass(p, 'chore'); }
+    if (T.kind === 'cow' || T.kind === 'rubbish') { const s = T.pts[T.got], by = s && live.find(p => flat(p, s) < 4 && p.y < 5); T.wait = by ? T.wait + dt : 0; if (T.wait > 0.7) { T.wait = 0; T.got++; on(s, by); } return; }
+    T.pts.forEach((s, i) => {
+      if (s.done) return; const by = live.find(p => flat(p, s) < (T.kind === 'hens' ? 2.4 : 3.4) && p.y < 4); if (by) { s.done = 1; T.got++; on(s, by); return; } if (T.kind !== 'hens') return;
+      const p = [...live].sort((a, b) => flat(a, s) - flat(b, s))[0], d = p ? flat(p, s) : 99, run = d < 9; s.run = run ? 1 : 0; if (run) { const w = Math.atan2(s.x - p.x, s.z - p.z) + Math.sin(r.time * 3 + i * 2) * 0.9; s.dir += Math.atan2(Math.sin(w - s.dir), Math.cos(w - s.dir)) * Math.min(1, dt * 7); } else s.dir += Math.sin(r.time * 0.8 + i * 2) * dt * 1.6; // a frightened hen zigzags, so she can be cut off
+      const v = run ? 7.6 : 1.1; s.x = Math.max(-232, Math.min(232, s.x + Math.sin(s.dir) * v * dt)); s.z = Math.max(-232, Math.min(232, s.z + Math.cos(s.dir) * v * dt)); if (collide(r.city, s, 0.4)) s.dir += 1.9;
+    });
   }
   finish(won) {
     const r = this.r, T = this.task; this.task = null; r.phase = 'calm'; r.timer = 11; for (const m of [...r.mobs.values()]) if (m.kind !== 'ally') { r.mobs.delete(m.id); r.all({ t: 'mdie', id: m.id, k: m.kind, by: 0, p: [r2(m.x), r2(m.y), r2(m.z)] }); }
-    r.all({ t: 'task', s: won ? 'won' : 'lost', k: T.k, v: T.v }); if (won) for (const p of r.players.values()) { p.score += 60; this.pay(p, PAY.task, 'Task done'); } r.later(4.5, () => this.turn());
+    r.all({ t: 'task', s: won ? 'won' : 'lost', k: T.k, v: T.v, ...T.x }); if (won) for (const p of r.players.values()) { p.score += 60; this.pay(p, PAY.task, T.k === 'chore' ? 'Pocket money' : 'Task done'); } r.later(4.5, () => this.turn());
   }
   turn() { // the city slips into another one
     const r = this.r; if (!this.free) return; if (!this.worlds.length) this.worlds = shuffle(TWISTS.map((_, i) => i).filter(i => i && i !== this.twist)); this.twist = this.worlds.pop(); const w = TWISTS[this.twist]; r.quick = w.foe || 1; r.realm = w.realm ?? any([0, 1, 2, 3, 5].filter(k => k !== r.realm)); r.all({ t: 'turn', realm: r.realm, w: this.twist });
@@ -118,6 +143,23 @@ export class Life {
     const dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz) || 1, slow = r.fields.some(f => flat(f, m) < f.r) ? 0.15 : 1, v = 11.5 * slow, drag = Math.exp(-4 * dt); m.slow = slow < 1; m.vx *= drag; m.vz *= drag; m.x += (dx / d * v + m.vx) * dt; m.z += (dz / d * v + m.vz) * dt; m.yaw = Math.atan2(-dx, -dz); if (collide(r.city, m, 0.7)) m.to = null; m.y = 0;
   }
 
+  // ---------- Mom ----------
+  // Badly hurt by a villain, or just back on your feet: she arrives, tells you off, feeds you, and goes through the villains with a slipper.
+  mom(p) {
+    const r = this.r; if (!this.shops || r.versus || !p.gear || p.hp <= 0 || !(r.time > p.momT)) return false; p.momT = r.time + 80; p.safeUntil = Math.max(p.safeUntil, r.time + 4.5); this.scold = (this.scold ?? dice(500)) + 1;
+    const say = (s, o) => r.all({ t: 'mom', s, id: p.id, n: this.scold, ...o }), here = () => r.players.has(p.id), near = () => [...r.mobs.values()].filter(m => m.kind !== 'ally' && !m.yield && !m.run && !m.slapped && flat(m, p) < 42).sort((a, b) => flat(a, p) - flat(b, p))[0]; say('in', { hero: p.hero });
+    r.later(2.6, () => { if (!here()) return; say('bonk'); r.later(0.35, () => { if (p.hp > 0) p.hp = Math.max(p.hp, Math.round(p.max * 0.6)); }); });
+    for (let i = 0; i < 5; i++) r.later(5.2 + i * 0.75, () => { const m = here() && near(); if (!m) return; m.slapped = true; say('slap', { m: m.id, i }); r.later(0.35, () => { if (here() && r.mobs.has(m.id)) { const d = flat(m, p) || 1; r.hitMob(p, m, 60, (m.x - p.x) / d * 26, 9, (m.z - p.z) / d * 26); } }); });
+    r.later(9.4, () => { for (const m of r.mobs.values()) m.slapped = false; if (here()) say('bye'); }); if (Math.random() < 0.6) r.later(13.4, () => here() && this.pass(p, 'mom')); return true;
+  }
+
+  // ---------- Somebody walks past ----------
+  // Your partner, or the person you would like to be your partner. Always at the worst moment.
+  pass(p, why) {
+    const r = this.r; if (!this.shops || r.versus || !p.love || p.hp <= 0 || !(r.time > p.passT) || (this.task?.k === 'rescue')) return false; p.passT = r.time + 85; this.seen = (this.seen ?? dice(300)) + 1; r.all({ t: 'pass', id: p.id, who: p.love, rel: p.rel, why, n: this.seen });
+    if (p.rel === 'love') r.later(3.2, () => { if (r.players.has(p.id) && p.hp > 0) p.hp = Math.min(p.max, p.hp + p.max * 0.35); }); return true; // a partner brings something hot to drink
+  }
+
   // ---------- Secret missions: only you know ----------
   assign(p) {
     const r = this.r, foes = [...r.mobs.values()].filter(m => m.kind !== 'ally' && !m.yield && !m.run && m.kind !== 'warden'), k = any(r.phase === 'fight' && foes.length > 2 ? ['bug', 'bug', 'roof', 'stash'] : ['roof', 'stash']), a = p.agent = { k, got: 0, need: k === 'stash' ? 1 : 2.5 };
@@ -145,7 +187,7 @@ export class Life {
 
   step(dt) {
     if (this.tr) this.stepTraitor(dt); if (!this.free) return; const r = this.r; if (this.task) this.stepTask(dt); else if (this.due && r.phase === 'calm' && r.timer <= 8 && r.alive().length) this.begin();
-    for (const p of r.players.values()) if (p.gear) this.stepSecret(p, dt);
+    for (const p of r.players.values()) if (p.gear) { this.stepSecret(p, dt); if (p.love && r.time > p.passT + 25 && r.phase !== 'task') this.pass(p, 'idle'); }
   }
-  view() { const T = this.task; return T ? { k: T.k, v: T.v, t: Math.max(0, Math.ceil(T.t)), got: Math.floor(T.got), need: T.need, p: T.pts.map(s => [s.x, s.z, s.done || 0]), c: T.car, m: T.mob } : undefined; }
+  view() { const T = this.task; return T ? { k: T.k, v: T.v, t: Math.max(0, Math.ceil(T.t)), got: Math.floor(T.got), need: T.need, x: T.x, p: T.pts.map(s => [r2(s.x), r2(s.z), s.done || 0, s.run]), c: T.car, m: T.mob } : undefined; }
 }

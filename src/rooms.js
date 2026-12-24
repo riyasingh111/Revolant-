@@ -51,7 +51,7 @@ export class Room {
     d *= this.soft; if (this.time < p.shieldUntil) d *= 0.25;
     p.hp -= d; p.lastHurt = this.time;
     this.all({ t: 'hurt', id: p.id, d: Math.round(d), by: by.id ?? 0 });
-    if (p.hp > 0 || this.life.spared(p)) return;
+    if (p.hp > 0 && p.hp < p.max * 0.35 && !by.ws) this.life.mom(p); if (p.hp > 0 || this.life.spared(p)) return;
     p.hp = 0; p.deaths++; if (p.car >= 0) { this.out(p); this.all({ t: 'cars', cars: this.cars }); }
     this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this);
     if (by.ws) {
@@ -343,7 +343,7 @@ export function connect(ws) {
         if (me.hp > 0 || !cool('respawn', 2)) return;
         const s = room.rules ? room.rules.spawn(room) : streetSpot(Math.random);
         Object.assign(me, { hp: me.max, x: s.x, y: s.y || 0, z: s.z, safeUntil: room.time + (room.versus ? 3 : 5), hist: [] });
-        send({ t: 'spawn', at: [me.x, me.y, me.z] });
+        send({ t: 'spawn', at: [me.x, me.y, me.z] }); room.later(1.2, () => room.players.has(me.id) && room.life.mom(me));
         return;
       }
       case 'buy': room.life.buy(me, m.k); return;
