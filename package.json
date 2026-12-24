@@ -1,0 +1,16 @@
+{
+  "name": "volthaven",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Original open-city superpower game: solo, co-op and versus, with optional camera body control",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=2 test/game.test.js test/modes.test.js test/horizon.test.js"
+  },
+  "dependencies": {
+    "@mediapipe/pose": "^0.5.1675469404",
+    "three": "^0.188.0",
+    "ws": "^8.0.0"
+  }
+}

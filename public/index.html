@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOLTHAVEN</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%2310262d' d='M0 0h32v32H0z'/><path fill='%23ffb02e' d='M5 6h7l5 13 4-13h6l-8 21h-5z'/></svg>">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/comic.css">
+<link rel="stylesheet" href="/film.css">
+<link rel="stylesheet" href="/real.css">
+<script type="importmap">{"imports":{"three":"/lib/three/three.module.js","three/addons/":"/lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<main id="lobby">
+  <header><h1>VOLTHAVEN</h1></header>
+  <form id="play">
+    <section class="tile t1"><h2>Story</h2><p>Horizon: two cities, one sky, one empty chair.</p><select id="chapter" aria-label="Chapter"></select><button id="storygo" type="button">Play the story</button></section>
+    <section class="tile t2"><h2>Skyline Cup</h2><p>Anime tournament. Six rivals, one rooftop ego.</p><button id="cupgo" type="button">Enter, <span id="cupnow"></span></button></section>
+    <section class="tile t3"><h2>Free city</h2><p>Endless rifts, and people to love and lose.</p><select id="realm" aria-label="Realm"><option value="0">Volthaven, at dusk</option><option value="1">The Aurora</option><option value="2">The World's End</option><option value="3">The Afterlife</option><option value="4">Skyline summer</option><option value="5">Two Skies</option></select><button type="button" data-mode="solo">Roam solo</button></section>
+    <section class="tile t4"><h2>Online</h2>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Your name" aria-label="Your name">
+      <div class="seg"><label><input type="radio" name="rule" value="coop" checked><span>Co-op</span></label><label><input type="radio" name="rule" value="versus"><span>Versus</span></label></div>
+      <div id="crew-pick"><div class="seg crews"></div></div>
+      <div class="two"><button type="button" data-mode="world">Join the world</button><button type="button" data-mode="create">Host friends</button></div>
+      <div class="join"><input id="code" maxlength="5" placeholder="Friend's code" aria-label="Friend's city code"><button type="button" data-mode="join">Join</button></div>
+    </section>
+    <p id="msg" role="status"></p>
+  </form>
+  <aside id="side">
+    <section class="tile t5"><h2>Home</h2><div id="homebox"></div></section>
+    <section class="tile t6"><h2>Play with your body</h2><p>Your camera moves your hero. The picture stays on this computer.</p><div id="camspot"></div><p id="camsay" role="status"></p><button id="camgo" type="button">Turn on camera</button></section>
+    <section id="dossier" aria-live="polite"></section><div class="two"><button id="origin" type="button">Read the origin</button><button class="booth" type="button">Try the voice</button></div></aside>
+  <div id="heroname" aria-hidden="true"></div>
+  <section id="roster-pick" aria-label="Choose your hero"></section>
+</main>
+
+<div id="hud" hidden>
+  <canvas id="map" width="190" height="190"></canvas>
+  <div id="top"><small id="where"></small><div id="goal"></div></div>
+  <div id="score"></div>
+  <div id="boss" hidden><b>THE WARDEN</b><i><s></s></i></div>
+  <div id="feed"></div>
+  <div id="cross"><i></i></div>
+  <div id="mark" hidden></div>
+  <div id="caption" aria-live="assertive"></div>
+  <div id="vitals"><strong id="hpn"></strong><i id="hp"><s></s></i></div>
+  <div id="powers"></div>
+  <div id="prompt"></div>
+  <div id="tools">
+  <button id="cambtn" type="button" aria-label="Body camera (C)"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4z"/></svg><b>C</b></button>
+  <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><b>P</b></button>
+  <div id="talk"><button id="mic" type="button"></button></div>
+  </div>
+  <div id="realmcard"></div>
+  <div id="chat"><div id="log"></div><input id="say" maxlength="160" hidden aria-label="Chat message"></div>
+  <figure id="cam" hidden><canvas width="224" height="168"></canvas></figure>
+  <div id="hurt"></div>
+  <div id="dead" hidden><h2>YOU ARE DOWN</h2><button id="again" type="button">Get back up</button></div>
+</div>
+<div id="nums"></div>
+<div id="bars"></div>
+<div id="cutin" aria-hidden="true"></div>
+<div id="comic" role="dialog" aria-label="Comic" hidden></div>
+<div id="choice" hidden></div>
+<div id="film" role="dialog" aria-label="Scene" hidden><div class="title"></div><strong class="bang"></strong><p class="line" aria-live="polite"></p><div class="pick" hidden></div><footer><button class="skip" type="button">Skip scene</button><button class="next" type="button">Next</button></footer></div>
+<aside id="phone" hidden aria-label="Phone"><div id="phone-top"><span>Messages</span><button id="phoneclose" type="button">Close</button></div><div id="phone-body"></div></aside>
+
+<div id="menu" hidden>
+  <div class="sheet">
+    <section>
+      <h2>City <span id="mcode"></span></h2>
+      <p id="invite-row"><button id="invite" type="button">Copy invite link</button></p>
+      <table><thead><tr><th>Player</th><th>Crew</th><th>Score</th><th>Takedowns</th><th>Falls</th></tr></thead><tbody id="people"></tbody></table>
+      <div id="switch"><span>Switch crew</span><div class="seg crews"></div></div>
+    </section>
+    <section>
+      <h2>Controls</h2>
+      <div class="opts">
+        <button id="camtoggle" type="button">Turn on body camera</button>
+        <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+        <label>Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1"></label>
+        <label class="ck"><input id="narr" type="checkbox"> Announcer, comic and hero voices</label>
+        <label class="ck"><input id="change" type="checkbox"> Turn my microphone into my hero's voice</label>
+        <button class="booth" type="button">Hear my hero voice</button>
+        <label class="ck"><input id="jokes" type="checkbox"> Pause for jokes in solo play</label>
+        <label>Art style <select id="look"><option value="film">Realistic</option><option value="comic">Comic ink</option></select></label>
+        <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Fast</option></select></label>
+      </div>
+      <div class="keys">
+        <dl><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
+        <dl class="body"><dt>Right fist forward</dt><dd>Shoot</dd><dt>Right hand chops down</dt><dd>Sword</dd><dt>Both hands forward</dt><dd>Power Q</dd><dt>Left hand up</dt><dd>Power E</dd><dt>Both hands up</dt><dd>Ultimate R</dd><dt>Left fist forward, or jog</dt><dd>Run</dd><dt>Lean</dt><dd>Turn</dd><dt>Hop</dt><dd>Jump</dd></dl>
+      </div>
+    </section>
+    <footer><button id="resume" class="big" type="button">Back to the city</button><button id="leave" class="quiet" type="button">Leave</button></footer>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

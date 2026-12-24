@@ -1,0 +1,81 @@
+# VOLTHAVEN
+
+An original open-city superpower game that runs in a browser. Play solo with a story, with friends, or with strangers. Keyboard and mouse, or your own body through a webcam.
+
+## Start
+
+    npm install
+    npm start
+
+Open http://localhost:4870 in Chrome or Edge.
+
+## Modes
+
+| Mode | What happens |
+|---|---|
+| Story, season two: Horizon | Six chapters with filmed scenes. A second city falls out of the sky, and the hero it sends is you. Swing between towers, choose who to save, fight yourself, then hold the sky together |
+| Story, season one: The Returns Department | Six comedy chapters told in comic pages that pause the game |
+| Home | Pick a partner (girlfriend, boyfriend or partner), have family dinner with Nan and Pip, go on a date, read messages |
+| Skyline Cup | Anime tournament against six rival heroes, each with a telegraphed ultimate |
+| Free city, solo | Rift battles, plus phone chats with your partner and family, a fall you may or may not stop, and what comes after |
+| Host friends | Gives a 5-letter code and an invite link. Co-op or versus, up to 12 players |
+| Join the world | Joins any open public city on this server |
+
+Realms change every two waves: Volthaven, The Aurora, The World's End, The Afterlife. Skyline summer and Two Skies can be chosen from Free city. Story progress is saved in your browser. A Warden boss arrives every third wave.
+
+## Controls
+
+| Key | Action | Body camera |
+|---|---|---|
+| WASD, Shift | Move, sprint | Left fist forward, or jog on the spot |
+| Mouse | Look | Lean left or right |
+| Left click | Shoot | Right fist forward |
+| Right click or F | Sword | Right hand chops down |
+| Q | Power | Both hands forward |
+| E | Movement power | Left hand up |
+| R | Ultimate | Both hands up |
+| Space | Jump twice; hold at a wall to climb | Hop |
+| Shift, held in the air | Swing on a line between buildings | |
+| G | Drive | |
+| P | Phone: partner and family (solo) | |
+| Z | Mourn, or bring back a fallen friend | |
+| X | Cheer | |
+| V | Say a hero line, heard in that hero's voice | |
+| T | Microphone | |
+| Enter, U | Chat to all, chat to crew | |
+| C | Body camera on or off. Also on the front page under **Play with your body** | |
+| Tab | Players, crews, invite link, settings | |
+
+In a filmed scene: Space or Next for the next line, Skip scene to leave.
+
+In a comic page: Space or Enter for the next panel, Esc to skip. Jokes, the art style and the voice changer can be turned off in the Tab menu.
+
+Your microphone is changed into your hero's voice on your own computer before it is sent. **Try the voice** in the lobby records four seconds and plays it back only to you.
+
+Camera pictures are processed on your own computer and never sent. Other players receive only your arm directions and three body proportions.
+
+## Letting people outside your computer play
+
+By default only this computer can connect. To play over the internet, put the folder on a Node host:
+
+- Start command `npm start`, with `HOST=0.0.0.0`. Most hosts set `PORT` themselves.
+- Use an **https** address. Browsers block the camera and microphone on plain http.
+- If the host's proxy changes the Host header, set `PUBLIC_HOST` to your domain.
+- Voice connects players directly, using a public Google STUN server, so players in a call can see each other's IP address. Some strict networks also need a TURN server, which is not included.
+
+## Before a public launch
+
+- Damage and movement are sent by each player's browser with only basic limits, so a determined cheater could cheat.
+- There are no accounts, reporting, blocking or moderation. Voice and chat with strangers need these.
+- One server process holds every city in memory. Restarting it ends all matches.
+
+## Tests
+
+    npm test
+
+## The realistic look
+
+- `tools/sculpt.mjs` carves every body, face and hand from mathematical shapes and writes them to `public/models`. Run `node tools/sculpt.mjs` to rebuild all of them (about 8 seconds), or add names such as `head-wren` for a few.
+- `flesh.js` puts those bodies on the characters: skin, eyes, hair, cloth, expressions and blinking. `surface.js` makes the weave, leather, metal, stone and brick grain. No downloaded art is used.
+- `street.js` has the cars, trees and passers-by; `world.js` the buildings, road and sky; `air.js` the contact shadows, wet-road reflections, haze and lens focus.
+- Tab, then Art style, switches between Realistic and Comic ink. Graphics: Fast turns off contact shadows and reflections on slower computers.
