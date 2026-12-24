@@ -1,7 +1,7 @@
 // Rooms, enemies and damage. The server runs this for everyone; without a server the browser runs it for solo play.
 import { makeCity, indexCity, collide, groundAt, streetSpot, HEROES, CREWS } from './shared.js';
 
-const MAX_PLAYERS = 12, TICK = 1 / 15, VERSUS_GOAL = 25;
+const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15, VERSUS_GOAL = 25; // KEEP: how long an empty friends' city waits, in ms
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
 const r2 = v => Math.round(v * 100) / 100;
@@ -221,10 +221,15 @@ function newCode() {
 }
 
 function findRoom(m) {
-  if (m.mode === 'join') return rooms.get(text(m.code, 5).toUpperCase());
+  if (m.mode === 'join') {
+    const code = text(m.code, 5).toUpperCase(), r = rooms.get(code);
+    if (r || !m.back || !/^[A-Z2-9]{5}$/.test(code) || rooms.size >= MAX_ROOMS) return r;
+    const again = new Room(code, 'friends', !!m.versus); again.realm = again.realm0 = Math.floor(num(m.realm, 0, 5)); rooms.set(code, again); return again; // the server restarted under a match: friends meet again under the same code
+  }
   if (m.mode === 'world') {
     for (const r of rooms.values()) if (r.kind === 'world' && r.versus === !!m.versus && r.players.size < MAX_PLAYERS) return r;
   }
+  if (rooms.size >= MAX_ROOMS) return null;
   const kind = ['solo', 'world'].includes(m.mode) ? m.mode : 'friends';
   const r = new Room(newCode(), kind, kind !== 'solo' && !!m.versus);
   if (kind !== 'world') r.realm = r.realm0 = Math.floor(num(m.realm, 0, 5));
@@ -234,6 +239,12 @@ function findRoom(m) {
   }
   rooms.set(r.code, r);
   return r;
+}
+
+// Somebody joining mid-fight arrives down the street from the rift, not inside it.
+function beside(f) {
+  const road = v => Math.abs(v - Math.round(v / 60) * 60) < 5, in_ = v => Math.abs(v) < 235;
+  return [[0, 24], [0, -24], [24, 0], [-24, 0]].map(([x, z]) => ({ x: f.x + x, z: f.z + z })).find(p => in_(p.x) && in_(p.z) && (road(p.x) || road(p.z))) || f;
 }
 
 // One player's line to the city. ws needs readyState and send(); the caller passes on what arrives.
@@ -251,7 +262,7 @@ export function connect(ws) {
     if (!me) {
       if (m.t !== 'join') return;
       const r = findRoom(m);
-      if (!r) return send({ t: 'nojoin', why: 'No city has that code. Check it with your friend.' });
+      if (!r) return send({ t: 'nojoin', why: m.mode === 'join' ? 'No city has that code. Check it with your friend.' : 'Every city is full right now. Try again in a few minutes.' });
       if (r.players.size >= (r.kind === 'solo' ? 1 : MAX_PLAYERS)) return send({ t: 'nojoin', why: 'That city is full.' });
       const hero = Object.hasOwn(HEROES, m.hero) ? m.hero : 'tidewire';
       let crew = Math.floor(num(m.crew, 0, CREWS.length - 1));
@@ -259,7 +270,7 @@ export function connect(ws) {
         const c = [0, 0]; for (const p of r.players.values()) if (p.crew < 2) c[p.crew]++;
         crew = c[0] <= c[1] ? 0 : 1;
       }
-      const s = r.rift || { x: 0, z: 30 };
+      const s = r.rift ? beside(r.rift) : { x: 0, z: 30 };
       room = r;
       me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: HEROES[hero].hp, hp: HEROES[hero].hp, x: s.x, y: 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + 4, lastHurt: -9, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
       r.players.set(me.id, me);
@@ -362,7 +373,7 @@ export function connect(ws) {
     room.all({ t: 'bye', id: me.id });
     room.all({ t: 'note', s: me.name + ' left the city' });
     room.roster();
-    if (!room.players.size) rooms.delete(room.code);
+    if (!room.players.size) { if (room.kind === 'friends') room.empty = performance.now(); else rooms.delete(room.code); } // phones drop the line when someone switches apps
   };
   return { message, close };
 }
@@ -372,7 +383,7 @@ export function run() {
   setInterval(() => { // timers can fire late, so use the time that really passed
     const now = performance.now(), dt = Math.min(0.2, (now - lastTick) / 1000);
     lastTick = now;
-    for (const r of rooms.values()) r.tick(dt);
+    for (const r of rooms.values()) { if (r.players.size) r.tick(dt); else if (now - r.empty > KEEP) rooms.delete(r.code); }
   }, TICK * 1000);
   setInterval(() => { for (const r of rooms.values()) r.roster(); }, 4000);
 }

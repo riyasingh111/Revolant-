@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
 <title>VOLTHAVEN</title>
 <meta name="game-server" content="none">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%2310262d' d='M0 0h32v32H0z'/><path fill='%23ffb02e' d='M5 6h7l5 13 4-13h6l-8 21h-5z'/></svg>">
@@ -10,12 +10,24 @@
 <link rel="stylesheet" href="comic.css">
 <link rel="stylesheet" href="film.css">
 <link rel="stylesheet" href="real.css">
+<link rel="stylesheet" href="touch.css">
+<meta name="theme-color" content="#0a0d11">
+<meta name="mobile-web-app-capable" content="yes">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
+<div id="loading" role="status"><b>VOLTHAVEN</b><i><s></s></i><span>Loading the city</span></div>
+<script>
+(() => { // a simple progress bar, and a plain answer if this browser cannot run the game
+  const bar = document.querySelector('#loading s'), say = document.querySelector('#loading span');
+  const tick = setInterval(() => { if (!document.querySelector('#loading')) return clearInterval(tick); bar.style.transform = 'scaleX(' + Math.min(.96, performance.getEntriesByType('resource').length / 92) + ')'; }, 300);
+  const fail = () => { if (document.querySelector('#loading')) say.textContent = 'The game could not start. Check your connection and reload, or try the newest Chrome, Edge or Safari.'; };
+  addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
+})();
+</script>
 <canvas id="view"></canvas>
 
-<main id="lobby">
+<main id="lobby" data-tab="play">
   <header><h1>VOLTHAVEN</h1></header>
   <form id="play">
     <section class="tile t1"><h2>Story</h2><p>Horizon: two cities, one sky, one empty chair.</p><select id="chapter" aria-label="Chapter"></select><button id="storygo" type="button">Play the story</button></section>
@@ -34,11 +46,20 @@
     <section class="tile t5"><h2>Home</h2><div id="homebox"></div></section>
     <section class="tile t6"><h2>Play with your body</h2><p>Your camera moves your hero. The picture stays on this computer.</p><div id="camspot"></div><p id="camsay" role="status"></p><button id="camgo" type="button">Turn on camera</button></section>
     <section id="dossier" aria-live="polite"></section><div class="two"><button id="origin" type="button">Read the origin</button><button class="booth" type="button">Try the voice</button></div></aside>
+  <nav id="tabs" role="tablist" aria-label="Menu"><button type="button" role="tab" data-tab="play">Play</button><button type="button" role="tab" data-tab="friends">Friends</button><button type="button" role="tab" data-tab="home">Home</button><button type="button" role="tab" data-tab="hero">Hero</button></nav>
   <div id="heroname" aria-hidden="true"></div>
   <section id="roster-pick" aria-label="Choose your hero"></section>
 </main>
 
 <div id="hud" hidden>
+  <div id="pad">
+    <div id="stickzone"></div><div id="lookzone"></div><div id="stick"><i></i></div>
+    <button type="button" class="fire" data-k="fire" aria-label="Shoot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 6a6 6 0 1 0 .1 0M12 11.5h.1"/></svg></button>
+    <button type="button" class="jump" data-k="jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg>Jump</button>
+    <button type="button" class="swing" data-k="swing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16M12 3c0 7-3 11-8 13M4 16l1-5M4 16l5-1"/></svg>Swing</button>
+    <button type="button" class="sword" data-k="sword"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L9 15M20 4l-5 .6M20 4l-.6 5M6 12l6 6M8 16l-4 4"/></svg>Sword</button>
+    <button type="button" id="ctx" data-k="ctx" hidden></button>
+  </div>
   <canvas id="map" width="190" height="190"></canvas>
   <div id="top"><small id="where"></small><div id="goal"></div></div>
   <div id="score"></div>
@@ -51,8 +72,11 @@
   <div id="powers"></div>
   <div id="prompt"></div>
   <div id="tools">
+  <button id="menubtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="chatbtn" type="button" aria-label="Chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/></svg></button>
+  <button id="invitebtn" type="button">Invite</button>
   <button id="cambtn" type="button" aria-label="Body camera (C)"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 11l6-4v10l-6-4z"/></svg><b>C</b></button>
-  <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg><b>P</b></button>
+  <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 19h2"/></svg><b>P</b></button>
   <div id="talk"><button id="mic" type="button"></button></div>
   </div>
   <div id="realmcard"></div>
@@ -89,6 +113,10 @@
         <label class="ck"><input id="jokes" type="checkbox"> Pause for jokes in solo play</label>
         <label>Art style <select id="look"><option value="film">Realistic</option><option value="comic">Comic ink</option></select></label>
         <label>Graphics <select id="gfx"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Fast</option></select></label>
+      </div>
+      <div class="thumbs">
+        <div class="two"><button id="sayline" type="button">Say a hero line</button><button id="cheer" type="button">Cheer</button></div>
+        <dl><dt>Left thumb</dt><dd>Move. Push all the way to run</dd><dt>Right thumb</dt><dd>Drag anywhere to look around</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is ahead, and you can drag while holding</dd><dt>Jump</dt><dd>Tap twice for a double jump. Hold at a wall to climb</dd><dt>Swing</dt><dd>Hold to swing between buildings, let go to fly on</dd><dt>Round icons</dt><dd>Your powers. The big one is ready when it is full</dd></dl>
       </div>
       <div class="keys">
         <dl><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
