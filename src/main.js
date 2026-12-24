@@ -26,6 +26,7 @@ import { BodyCam } from './camera.js';
 import { FoeShip } from './ships.js';
 import { Space, SHIPKIT } from './space.js';
 import { Arcade } from './arcade.js';
+import { Pen } from './pen.js';
 
 const $ = s => document.querySelector(s);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -61,12 +62,12 @@ const ink = new ShaderPass({ uniforms: { tDiffuse: { value: null }, tDepth: { va
 const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.0);
 composer.addPass(scenePass); composer.addPass(ink); composer.addPass(bloom); { const size = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => size(w / 2, h / 2); } let air = null; // the realistic pass joins once the city exists
 // Tone mapping and the final grade in one step: contrast, vignette, and colour that drains away in grief or near death.
-const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 }, sharp: { value: 0 }, src: { value: new THREE.Vector2() } }); {
-  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,hurt,real,seed,sharp;uniform vec2 src;vec4 tx(vec2 p){vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
-  grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.3,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.04,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);c=mix(c,vec3(l)*vec3(.86,.95,1.05),sad);c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
+const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, keep: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 }, sharp: { value: 0 }, src: { value: new THREE.Vector2() } }); {
+  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,keep,hurt,real,seed,sharp;uniform vec2 src;vec4 tx(vec2 p){vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
+  grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.3,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.04,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
-let space = null, arcade = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
+let space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
 // Automatic quality on phones: [scene pixels per screen point, contact shadows and wet reflections]. The best level that ran well is remembered.
 const LEVELS = [[2, 1], [1.75, 1], [1.5, 1], [1.5, 0], [1.25, 0], [1.05, 0]]; let level = clamp(Math.round(+store.get('level', 2)) || 0, 0, LEVELS.length - 1), best = 0;
 function resize() {
@@ -312,8 +313,9 @@ function stepMe(dt) {
   me.shootT -= dt; me.castT -= dt; me.fly -= dt; me.dash -= dt; me.slowT -= dt;
   me.ult = Math.min(100, me.ult + dt * 0.9 * mod.cool);
   if (S.dead) { me.line = null; me.vel.multiplyScalar(0.9); return; }
+  if (B && S.game === 'ink') { if (pen.body(B)) { for (const k of ['q', 'e', 'r', 'sword']) bodycam.take(k); B.turn = 0; B.fire = B.run = false; } else bodycam.take('e'); } else if (pen.hand) pen.body(null);
   if (B) { me.cy -= B.turn * 2.1 * dt; me.pitch += (-0.06 - me.pitch) * dt; for (const k of ['q', 'e', 'r']) if (bodycam.take(k)) cast(k, true); if (bodycam.take('sword')) slash(); if (bodycam.take('jump')) jump(); }
-  if (!busy && me.car < 0) { if (mouse.fire) shoot(touch); else if (B?.fire) shoot(true); }
+  if (!busy && me.car < 0) { if (pen.on) { } else if (mouse.fire) shoot(touch); else if (B?.fire) shoot(true); }
 
   if (me.car >= 0) {
     const c = cars.get(me.car), f = busy ? 0 : clamp((keys.has('KeyW') || B?.run ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) - pad.y * 1.3, -1, 1), st = busy ? 0 : (keys.has('KeyA') ? 1 : 0) - (keys.has('KeyD') ? 1 : 0) - (B?.turn || 0) - pad.x;
@@ -552,8 +554,8 @@ function hud(dt) {
   if (me.ult >= 100 && !S.ultSaid) { S.ultSaid = true; const l = snd.announce('ult', 25); if (l) caption(l, 2); }
   put($('#where'), S.game ? arcade.where() : REALMS[world.realm]); put($('#goal'), S.game ? arcade.goal() : runGoal() ? runGoal() : story.objective ? (touch ? story.objective.replace('Hold Z', 'Hold the button') : story.objective) : S.left > 0 ? `Rift ${S.wave || ''}: ${S.left} left` : S.rift ? 'A rift is opening' : S.next ? `Next rift in ${S.next}` : '');
   put($('#score'), ''); if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)));
-  $('#boss').hidden = !S.boss; if (S.boss) put($('#boss b'), S.boss.kind === 'rival' ? (S.run?.type === 'two' ? other() : HEROES[S.boss.hero].name) : S.boss.kind === 'mother' ? 'Head Office' : S.game ? 'Siege Warden' : 'The Warden'); if (S.boss) $('#boss s').style.transform = `scaleX(${clamp(S.boss.hp / S.boss.max, 0, 1)})`;
-  $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
+  $('#boss').hidden = !S.boss; if (S.boss) put($('#boss b'), S.game === 'ink' ? 'The Copycat' : S.boss.kind === 'rival' ? (S.run?.type === 'two' ? other() : HEROES[S.boss.hero].name) : S.boss.kind === 'mother' ? 'Head Office' : S.game ? 'Siege Warden' : 'The Warden'); if (S.boss) $('#boss s').style.transform = `scaleX(${clamp(S.boss.hp / S.boss.max, 0, 1)})`;
+  $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.keep.value = S.game === 'ink' && !S.dead ? 1 : 0; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
   if (touch) thumbHud(); else put($('#prompt'), fallen() ? 'Hold Z to bring them back' : me.car >= 0 ? 'G to get out' : nearCar() ? 'G to drive' : !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Shift to swing' : ''); put($('#mic'), (voice?.on ? 'Mic on' : 'Mic off') + (touch ? '' : ' (T)')); $('#mic').classList.toggle('on', !!voice?.on); $('#talk').hidden = S.room.kind === 'solo';
   { const L = $('#lock'), o = space?.on && !S.dead && space.lock; L.hidden = !o; if (o) { const v = tmp.copy(o.pos).project(camera), s = clamp(o.rad * innerHeight / (o.pos.distanceTo(camera.position) * 1.1), 22, innerHeight * 0.6); L.style.left = (v.x + 1) * 50 + '%'; L.style.top = (1 - v.y) * 50 + '%'; L.style.width = L.style.height = s + 'px'; L.style.margin = -s / 2 + 'px'; } }
   const mk = $('#mark'), T = S.game ? (arcade.warp.busy ? null : gameMark()) : story.target || runTarget() || (S.rift && { x: S.rift.x, y: 11, z: S.rift.z }); if (T) { const up = S.game ? S.game !== 'war' : story.target || falls || lights.length, d = up ? tmp2.copy(T).distanceTo(me.pos) : Math.hypot(T.x - me.pos.x, T.z - me.pos.z), v = tmp.set(T.x, T.y + 1, T.z).project(camera), behind = v.z > 1; mk.hidden = d < (up ? 4 : 22); let x = behind ? -v.x : v.x; x = behind ? (Math.sign(x) || 1) * 0.92 : clamp(x, -0.92, 0.92); mk.style.left = (x + 1) * 50 + '%'; mk.style.top = clamp((1 - (behind ? 0 : v.y)) * 50, 14, 78) + '%'; put(mk, Math.round(d) + ' m'); } else mk.hidden = true;
@@ -573,7 +575,7 @@ thumbs({
   },
   press: k => {
     if (!S.playing || S.comic || S.film || S.menu || S.phone || S.dead || (story.busy && k !== 'ctx')) return; if (S.chat) closeChat(false);
-    ({ fire: () => { mouse.fire = true; }, sword: slash, q: () => cast('q', true), e: () => cast('e', true), r: () => cast('r', true), jump: () => { keys.add('Space'); jump(); }, swing: () => { keys.add('ShiftLeft'); if (me.ground && !space?.on) { jump(); me.vel.y = 17; } }, ctx: () => { if (ctx === 'kneel') keys.add('KeyZ'); else toggleCar(); } })[k]?.();
+    ({ draw: () => pen.arm(!pen.armed), fire: () => { mouse.fire = true; }, sword: slash, q: () => cast('q', true), e: () => cast('e', true), r: () => cast('r', true), jump: () => { keys.add('Space'); jump(); }, swing: () => { keys.add('ShiftLeft'); if (me.ground && !space?.on) { jump(); me.vel.y = 17; } }, ctx: () => { if (ctx === 'kneel') keys.add('KeyZ'); else toggleCar(); } })[k]?.();
   },
   release: k => { if (k === 'fire') mouse.fire = false; if (k === 'jump') keys.delete('Space'); if (k === 'swing') keys.delete('ShiftLeft'); if (k === 'ctx') keys.delete('KeyZ'); },
 });
@@ -614,12 +616,12 @@ addEventListener('keydown', e => {
   if (S.menu) { if (e.code === 'Escape') menu(false); return; }
   if (S.dead || e.ctrlKey || e.metaKey) return; if (touch && e.code === 'KeyW') setTouch(false); // somebody plugged in a keyboard
   keys.add(e.code); if (['Space', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
-  ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: toggleCar, KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
+  ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: toggleCar, KeyB: () => pen.begin(), KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
 });
-addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); mouse.fire = false; });
-addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
-$('#view').addEventListener('mousedown', e => { if (!S.playing || S.menu || S.phone || S.dead || !$('#choice').hidden) return; lock(); if (e.button === 0) mouse.fire = true; if (e.button === 2) slash(); });
-addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; }); $('#view').addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyB') pen.end(); }); addEventListener('blur', () => { pen.end(false); keys.clear(); mouse.fire = false; });
+addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; if (pen.on && !pen.hand) { pen.move(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); return; } const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
+$('#view').addEventListener('mousedown', e => { if (!S.playing || S.menu || S.phone || S.dead || !$('#choice').hidden) return; lock(); if (e.button === 0) mouse.fire = true; if (e.button === 2) { if (S.game === 'ink') pen.begin(); else slash(); } });
+addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2 && !pen.hand) pen.end(); }); $('#view').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.playing && !S.chat && !S.dead && !S.menu && !S.phone && !S.comic && !S.film && !story.busy) menu(true); });
 $('#phonebtn').onclick = () => phone(true); $('#cambtn').onclick = $('#camgo').onclick = toggleCam; $('#phoneclose').onclick = () => phone(false); $('#realm').onchange = e => { world.setRealm(+e.target.value); };
 $('#resume').onclick = () => menu(false); $('#leave').onclick = () => { leave(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }; $('#again').onclick = () => send({ t: 'respawn' }); $('#mic').onclick = toggleMic; $('#camtoggle').onclick = toggleCam;
@@ -651,11 +653,11 @@ function drawHome() {
 }
 story.changed = () => { if (!S.playing) drawHome(); };
 $('#gfx').value = gfx; $('#gfx').onchange = e => { gfx = e.target.value; scale = 1; store.set('gfx', gfx); resize(); };
-// The three big games: a card opens a short description and the ways to play it.
+// The big games: a card opens a short description and the ways to play it.
 function pickGame(k) {
   const box = $('#gamego'), open = k && (box.hidden || box.dataset.game !== k); document.querySelectorAll('#games [data-game]').forEach(b => b.setAttribute('aria-expanded', !!open && b.dataset.game === k)); box.hidden = !open; if (!open) return; box.dataset.game = k;
   const n = +store.get('best.' + k, 0) || 0, row = el('div', undefined, 'row'), go = (mode, label, cls) => { const b = el('button', label, cls); b.type = 'button'; b.onclick = () => { pickGame(null); join(mode, { game: k }); }; return b; }; row.append(go('solo', 'Play solo', 'go'), ...(ALONE ? [] : [go('create', 'Host friends'), go('world', 'Join players online')]));
-  box.replaceChildren(el('h2', GAMES[k].name), el('p', GAMES[k].line), ...(n ? [el('p', { stars: `Your best: wave ${n} cleared`, war: `Your best: round ${n} won`, jump: `Your best: ${n} universe${n > 1 ? 's' : ''} in one run` }[k], 'best')] : []), row); row.firstChild.focus({ preventScroll: true });
+  box.replaceChildren(el('h2', GAMES[k].name), el('p', GAMES[k].line), ...(n ? [el('p', { stars: `Your best: wave ${n} cleared`, war: `Your best: round ${n} won`, jump: `Your best: ${n} universe${n > 1 ? 's' : ''} in one run`, ink: `Your best: page ${n}. Sketchbook: ${pen.found}` }[k], 'best')] : []), row); row.firstChild.focus({ preventScroll: true });
 }
 document.querySelectorAll('#games [data-game]').forEach(b => { b.onclick = () => pickGame(b.dataset.game); });
 $('#name').value = store.get('name', ''); $('#code').value = (new URLSearchParams(location.search).get('room') || '').slice(0, 5).toUpperCase();
@@ -691,7 +693,8 @@ showHero(); crewUI(); drawModes(); drawHome(); $('#camspot').append($('#cam'));
 
 const rift = new THREE.Group(); { const a = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat(col('#ff6a3a', 1.8), 0.75)), b = new THREE.Mesh(a.geometry, new THREE.MeshBasicMaterial({ color: 0x050303 })); a.scale.set(1.9, 7, 0.7); b.scale.set(1.2, 6, 0.75); rift.add(a, b); rift.position.y = 6; rift.visible = false; scene.add(rift); }
 
-arcade = new Arcade({ scene, camera, fx, snd, me, S, people, mobs, world, city, send, caption, card: (a, b) => realmCard(a, b), id: () => id, ink: on => { drawn = on; resize(); }, small, calm, store, space: () => space });
+pen = new Pen({ scene, camera, fx, snd, me, S, send, caption, bubble, comic, store, people, mobs, small, calm, hear, aim: a => { aim(a); return aimPt.clone(); }, colour: k => heroColor(people.get(k)?.hero || pick), id: () => id, touch: () => touch });
+arcade = new Arcade({ pen, colour: k => heroColor(people.get(k)?.hero || pick), scene, camera, fx, snd, me, S, people, mobs, world, city, send, caption, card: (a, b) => realmCard(a, b), id: () => id, ink: on => { drawn = on; resize(); }, small, calm, store, space: () => space });
 
 // ---------- Loop ----------
 let last = performance.now(), sendT = 0, flow = 1;
@@ -722,7 +725,7 @@ function tick(dt) {
     let heat = 0; for (const m of mobs.values()) if (m.pos.distanceTo(me.pos) < 260) heat += m.kind === 'mother' ? 1 : 0.2; snd.heat += (Math.min(1, heat) - snd.heat) * Math.min(1, dt * 0.8); hud(dt); stepBubbles(dt);
   } else if (S.playing) {
     S.gagT -= dt; stepRun(dt); { const still = me.vel.lengthSq() < 0.1 && !mouse.fire && !mouse.recent && me.car < 0 && !S.chat && !bodycam.on; S.idle = still ? S.idle + dt : 0; if (S.idle > 28) { S.idle = 0; gag('idle'); } if (me.car >= 0) { me.drive = (me.drive || 0) + dt; if (me.drive > 14) { me.drive = -400; gag('car'); } } }
-    { const k = S.menu ? 1 : falls?.reach ? 0.4 : falls?.held ? 0.7 : S.game ? 1 : story.update(dt, t); flow += (k - flow) * Math.min(1, real * 8); } world.ambient(fx, me.pos);
+    { const k = S.menu ? 1 : pen.slow ? 0.25 : falls?.reach ? 0.4 : falls?.held ? 0.7 : S.game ? 1 : story.update(dt, t); flow += (k - flow) * Math.min(1, real * 8); } world.ambient(fx, me.pos);
     stepMe(dt); const G = big(); me.model.root.scale.setScalar(G); me.model.root.position.copy(me.pos); me.model.root.rotation.y = me.yaw; me.model.root.rotation.x = 0; me.lean = (me.lean || 0) + ((me.line ? clamp(me.vel.y * -0.018, -0.45, 0.45) : 0) - (me.lean || 0)) * Math.min(1, dt * 7); me.model.root.rotation.order = 'YXZ'; me.model.root.rotation.x = me.lean; me.model.root.visible = story.busy || !(me.cd3 < 1.1 * G);
     const L = bodycam.live, roped = me.line || falls?.reach, arms = roped ? lineArms(me.yaw, me.pos, me.lineEnd) : me.car < 0 ? L?.arms : null; me.model.update(dt, t, { anim: me.anim, pitch: me.pitch, speed: me.car >= 0 ? 0 : Math.hypot(me.vel.x, me.vel.z), arms }); me.model.root.updateMatrixWorld(true); drawRope(id, pick, me.model, roped && me.lineEnd);
     if (S.dead) { me.model.root.rotation.x = 1.45; me.model.root.position.y += 0.25; }
@@ -746,5 +749,5 @@ function tick(dt) {
   if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
   composer.render();
 }
-if (new URLSearchParams(location.search).has('debug')) window.game = { get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
 requestAnimationFrame(frame); $('#loading')?.remove();

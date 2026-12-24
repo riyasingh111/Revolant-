@@ -27,6 +27,7 @@
 })();
 </script>
 <canvas id="view"></canvas>
+<canvas id="pen" aria-hidden="true"></canvas>
 
 <main id="lobby" data-tab="play">
   <header><h1>VOLTHAVEN</h1></header>
@@ -47,7 +48,7 @@
     <section class="tile t5"><h2>Home</h2><div id="homebox"></div></section>
     <section class="tile t6"><h2>Play with your body</h2><p>Your camera moves your hero. The picture stays on this computer.</p><div id="camspot"></div><p id="camsay" role="status"></p><button id="camgo" type="button">Turn on camera</button></section>
     <section id="dossier" aria-live="polite"></section><div class="two"><button id="origin" type="button">Read the origin</button><button class="booth" type="button">Try the voice</button></div></aside>
-  <section id="games" aria-label="Big games"><button type="button" class="stars" data-game="stars" aria-expanded="false"><span><b>Star Battle</b><small>Dogfights in open space</small></span></button><button type="button" class="war" data-game="war" aria-expanded="false"><span><b>City War</b><small>Two armies, three posts</small></span></button><button type="button" class="jump" data-game="jump" aria-expanded="false"><span><b>Universe Jump</b><small>New universe, new rules</small></span></button><div id="gamego" hidden></div></section>
+  <section id="games" aria-label="Big games"><button type="button" class="ink" data-game="ink" aria-expanded="false"><span><b>Living Ink</b><small>Draw a power. It comes alive</small></span></button><button type="button" class="stars" data-game="stars" aria-expanded="false"><span><b>Star Battle</b><small>Dogfights in open space</small></span></button><button type="button" class="war" data-game="war" aria-expanded="false"><span><b>City War</b><small>Two armies, three posts</small></span></button><button type="button" class="jump" data-game="jump" aria-expanded="false"><span><b>Universe Jump</b><small>New universe, new rules</small></span></button><div id="gamego" hidden></div></section>
   <nav id="tabs" role="tablist" aria-label="Menu"><button type="button" role="tab" data-tab="play">Play</button><button type="button" role="tab" data-tab="friends">Friends</button><button type="button" role="tab" data-tab="home">Home</button><button type="button" role="tab" data-tab="hero">Hero</button></nav>
   <div id="heroname" aria-hidden="true"></div>
   <section id="roster-pick" aria-label="Choose your hero"></section>
@@ -60,6 +61,7 @@
     <button type="button" class="jump" data-k="jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l7-7 7 7M5 19l7-7 7 7"/></svg>Jump</button>
     <button type="button" class="swing" data-k="swing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16M12 3c0 7-3 11-8 13M4 16l1-5M4 16l5-1"/></svg>Swing</button>
     <button type="button" class="sword" data-k="sword"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4L9 15M20 4l-5 .6M20 4l-.6 5M6 12l6 6M8 16l-4 4"/></svg>Sword</button>
+    <button type="button" class="brush" data-k="draw"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3c-5 2-9 7-11 11l2 2c4-2 8-6 9-13zM8 15c-3 0-3 4-6 5 4 2 8 0 8-3z"/></svg>Draw</button>
     <button type="button" id="ctx" data-k="ctx" hidden></button>
   </div>
   <canvas id="map" width="190" height="190"></canvas>
@@ -83,6 +85,7 @@
   <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 19h2"/></svg><b>P</b></button>
   <div id="talk"><button id="mic" type="button"></button></div>
   </div>
+  <div id="sketch"><canvas width="128" height="128" aria-hidden="true"></canvas><div><b></b><small></small></div></div>
   <div id="realmcard"></div>
   <div id="chat"><div id="log"></div><input id="say" maxlength="160" hidden aria-label="Chat message"></div>
   <figure id="cam" hidden><canvas width="224" height="168"></canvas></figure>
@@ -121,10 +124,12 @@
       <div class="thumbs">
         <div class="two"><button id="sayline" type="button">Say a hero line</button><button id="cheer" type="button">Cheer</button></div>
         <dl class="ship"><dt>Left thumb</dt><dd>Faster, slower, slide sideways</dd><dt>Right thumb</dt><dd>Drag anywhere to steer</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is near the middle</dd><dt>Boost</dt><dd>Hold to go twice as fast</dd><dt>Round icons</dt><dd>Seekers, barrel roll with a shield, and Nova when it is full</dd></dl>
+        <dl class="inked"><dt>Draw</dt><dd>Tap it, then draw with one finger. Lift to throw</dd><dt>Fuse</dt><dd>Throw a drawing at one that is still glowing</dd></dl>
         <dl class="city"><dt>Left thumb</dt><dd>Move. Push all the way to run</dd><dt>Right thumb</dt><dd>Drag anywhere to look around</dd><dt>Target</dt><dd>Hold to shoot. It aims at whoever is ahead, and you can drag while holding</dd><dt>Jump</dt><dd>Tap twice for a double jump. Hold at a wall to climb</dd><dt>Swing</dt><dd>Hold to swing between buildings, let go to fly on</dd><dt>Round icons</dt><dd>Your powers. The big one is ready when it is full</dd></dl>
       </div>
       <div class="keys">
         <dl class="ship"><dt>Mouse</dt><dd>Steer</dd><dt>W S</dt><dd>Faster, slower</dd><dt>A D</dt><dd>Slide left, right</dd><dt>Space / X</dt><dd>Rise, sink</dd><dt>Shift</dt><dd>Boost</dd><dt>Left click</dt><dd>Lasers</dd><dt>Q / right click</dt><dd>Seekers: six homing missiles</dd><dt>E</dt><dd>Barrel roll, with a shield</dd><dt>R</dt><dd>Nova</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>Tab</dt><dd>This panel</dd></dl>
+        <dl class="inked"><dt>Hold right click</dt><dd>Draw with the mouse, let go to throw. B works too</dd><dt>Fuse</dt><dd>Throw a drawing at one that is still glowing</dd><dt>Shapes</dt><dd>Line, zigzag, circle, heart, star, spiral, wave</dd><dt>Body camera</dt><dd>Left hand up holds the brush, right hand draws</dd></dl>
         <dl class="city"><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
         <dl class="body"><dt>Right fist forward</dt><dd>Shoot</dd><dt>Right hand chops down</dt><dd>Sword</dd><dt>Both hands forward</dt><dd>Power Q</dd><dt>Left hand up</dt><dd>Power E</dd><dt>Both hands up</dt><dd>Ultimate R</dd><dt>Left fist forward, or jog</dt><dd>Run</dd><dt>Lean</dt><dd>Turn</dd><dt>Hop</dt><dd>Jump</dd></dl>
       </div>

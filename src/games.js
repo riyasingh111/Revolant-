@@ -1,5 +1,6 @@
 // The big games: Star Battle, City War and Universe Jump. Rules only, no drawing.
 // rooms.js calls these for a room whose game is set, on the server and in solo play alike.
+import { ink } from './ink.js';
 import { collide, rayCity, streetSpot, rocks, SPACE, SECTORS, POSTS, FRONT, UNIVERSES } from './shared.js';
 
 const r2 = v => Math.round(v * 100) / 100, far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), any = a => a[Math.floor(Math.random() * a.length)];
@@ -10,6 +11,7 @@ export const FOES = {
   dart: { hp: 60, speed: 44, rad: 3.6, dmg: 9, reach: 170, rate: 1.7, score: 15 },
   gunship: { hp: 420, speed: 15, rad: 9, dmg: 11, reach: 210, rate: 3.2, score: 60 },
   mother: { hp: 2600, speed: 5, rad: 32, dmg: 40, reach: 400, rate: 4.6, score: 400 },
+  copycat: { hp: 640, speed: 11.5, rad: 0.6, dmg: 11, reach: 24, rate: 1.1, score: 300 },
   ally: { hp: 75, speed: 6.4, rad: 0.7, dmg: 8, reach: 26, rate: 1.5, score: 0 },
 };
 
@@ -186,4 +188,4 @@ const jump = {
   view: r => ({ u: r.u, n: r.crossed, v: r.lives, c: Math.max(0, Math.ceil(r.clock)), over: r.phase === 'over' ? Math.ceil(r.timer) : 0, s: r.shards.map(o => [o.x, o.y, o.z, o.got]), gate: r.gate ? [r.gate.x, 0, r.gate.z] : 0 }),
 };
 
-export const RULES = { stars, war, jump };
+export const RULES = { stars, war, jump, ink };
