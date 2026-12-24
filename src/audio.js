@@ -1,15 +1,16 @@
 // All sound is synthesised here: no samples, so nothing to license.
+import { tell } from './tell.js';
 const LINES = {
-  enter: ['Volthaven. The lights are on. The danger is real.', 'Welcome to Volthaven. Try to leave it standing.'],
-  wave: ['The sky is tearing. Move!', 'A rift has opened. They are coming through!', 'Hold the street. Hold it with everything you have!'],
-  boss: ['The Warden walks. Pray your crew is ready.', 'Something enormous just stepped into our world. Warden incoming!'],
-  clear: ['Silence. You have earned it.', 'The rift is closed. The city breathes again.', 'And that is how you hold a city!'],
-  bossdown: ['The Warden has fallen! Remember this night!'],
-  down: ['You are down. The city needs you up!', 'Not like this. Get up!'],
-  low: ['You are breaking. Find cover!'],
-  ult: ['Your power is ready. Unleash it!'],
-  streak3: ['Three down!'], streak6: ['Unstoppable!'], streak10: ['They will tell stories about this!'],
-  win: ['It is over. The streets have chosen their crew!'],
+  enter: ['Volthaven. The lights are on. The danger is real.', 'Welcome to Volthaven. Try to leave it standing.', 'Another quiet night in Volthaven. That was a joke.', 'The city remembers you. So does the insurance company.', 'You came back. Good. Something else did too.'],
+  wave: ['The sky is tearing. Move!', 'A rift has opened. They are coming through!', 'Hold the street. Hold it with everything you have!', 'Here they come. Stand tall!', 'The sky has opened its mouth again!', 'More of them. Fewer of you. Those are the good odds!', 'Somebody left the universe open!', 'This is the part they write songs about. Go!'],
+  boss: ['The Warden walks. Pray your crew is ready.', 'Something enormous just stepped into our world. Warden incoming!', 'That is not a building. Buildings do not breathe. Warden!', 'Forty feet of bad mood. The Warden is here!'],
+  clear: ['Silence. You have earned it.', 'The rift is closed. The city breathes again.', 'And that is how you hold a city!', 'Sweep the glass. Breathe. You did it.', 'Somewhere, a kettle is going on. You won.', 'The sky has closed for repairs.', 'They came with an army. They left with a lesson.'],
+  bossdown: ['The Warden has fallen! Remember this night!', 'Timber! The Warden is down!', 'He was the end of all things. He was wrong.'],
+  down: ['You are down. The city needs you up!', 'Not like this. Get up!', 'Heroes fall. It is what comes next that counts.', 'One more time. For the people at the window.'],
+  low: ['You are breaking. Find cover!', 'You are hurt. Move, breathe, then hit back!', 'Careful. The city only has one of you!', 'That was most of your blood. Dodge!'],
+  ult: ['Your power is ready. Unleash it!', 'You are glowing. Do something about it!', 'Full power. No excuses!', 'It is time. Show them who you are!'],
+  streak3: ['Three down!', 'A hat trick!', 'Three in a row!'], streak6: ['Unstoppable!', 'Somebody call their mothers!', 'Six! Leave some for the rest of the week!'], streak10: ['They will tell stories about this!', 'Ten! That is not a fight, that is housekeeping!'],
+  win: ['It is over. The streets have chosen their crew!', 'Final whistle! The city has its champions!'],
 };
 
 export class Sound {
@@ -121,7 +122,7 @@ export class Sound {
     const now = performance.now() / 1000;
     if (gap && now - (this.last[k] || -99) < gap) return null;
     this.last[k] = now;
-    const a = LINES[k], s = a[Math.floor(Math.random() * a.length)];
+    const s = tell('an.' + k, LINES[k]);
     if (['wave', 'boss', 'win', 'bossdown'].includes(k)) this.play('horn');
     this.speak(s, { pitch: 0.35, rate: 0.86, urgent: true });
     return s;

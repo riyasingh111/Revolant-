@@ -241,6 +241,7 @@ export class Hero {
       q.r.setFromUnitVectors(DOWN, v.normalize().applyQuaternion(inv)); set('rf', 0.15, 0, 0);
       this.spine.rotation.y += c === 1 ? -0.5 + p : c === 2 ? 0.5 - p : 0;
     }
+    if (s.hand) { const l = s.hand.side === 'l'; q[l ? 'l' : 'r'].setFromUnitVectors(DOWN, v.copy(s.hand.d).applyQuaternion(inv)); set(l ? 'lf' : 'rf', 0.06, 0, 0); } // holding somebody's hand
     this.blade.rotation.x = -1.2; // blade continues the line of the arm
     const kk = 1 - Math.exp(-(sw ? 40 : 18) * dt);
     this.R.upper.quaternion.slerp(q.r, kk); this.R.fore.quaternion.slerp(q.rf, kk);

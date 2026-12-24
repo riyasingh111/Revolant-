@@ -12,17 +12,20 @@
 <link rel="stylesheet" href="real.css">
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="story.css">
 <meta name="theme-color" content="#0a0d11">
 <meta name="mobile-web-app-capable" content="yes">
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/addons/"}}</script>
 </head>
 <body>
-<div id="loading" role="status"><b>VOLTHAVEN</b><i><s></s></i><span>Loading the city</span></div>
+<div id="loading"><canvas aria-hidden="true"></canvas><div class="words"><b>VOLTHAVEN</b><p>To the little brother who taught me to play.</p><p>Hope you enjoy it.</p></div>
+<footer><span class="hint">Press Space, click or tap to jump</span><i><s></s></i><span class="say" role="status">Loading the city</span><button class="go" type="button" hidden>Enter Volthaven</button><button class="back" type="button" hidden>Back to the menu</button></footer></div>
+<script src="wait.js"></script>
 <script>
 (() => { // a simple progress bar, and a plain answer if this browser cannot run the game
-  const bar = document.querySelector('#loading s'), say = document.querySelector('#loading span');
-  const tick = setInterval(() => { if (!document.querySelector('#loading')) return clearInterval(tick); bar.style.transform = 'scaleX(' + Math.min(.96, performance.getEntriesByType('resource').length / 100) + ')'; }, 300);
-  const fail = () => { if (document.querySelector('#loading')) say.textContent = 'The game could not start. Check your connection and reload, or try the newest Chrome, Edge or Safari.'; };
+  let loading = true; addEventListener('volthaven', () => { loading = false; }, { once: true });
+  const tick = setInterval(() => { if (!loading) return clearInterval(tick); Waiting.progress(Math.min(.96, performance.getEntriesByType('resource').length / 100)); }, 300);
+  const fail = () => { if (loading) Waiting.say('The game could not start. Check your connection and reload, or try the newest Chrome, Edge or Safari.'); };
   addEventListener('error', fail, true); addEventListener('unhandledrejection', fail);
 })();
 </script>
@@ -47,7 +50,7 @@
   <aside id="side">
     <section class="tile t5"><h2>Home</h2><div id="homebox"></div></section>
     <section class="tile t6"><h2>Play with your body</h2><p>Your camera moves your hero. The picture stays on this computer.</p><div id="camspot"></div><p id="camsay" role="status"></p><button id="camgo" type="button">Turn on camera</button></section>
-    <section id="dossier" aria-live="polite"></section><div class="two"><button id="origin" type="button">Read the origin</button><button class="booth" type="button">Try the voice</button></div></aside>
+    <section id="dossier" aria-live="polite"></section><div class="two"><button id="origin" type="button">Meet your hero</button><button class="booth" type="button">Try the voice</button></div></aside>
   <section id="games" aria-label="Big games"><button type="button" class="ink" data-game="ink" aria-expanded="false"><span><b>Living Ink</b><small>Draw a power. It comes alive</small></span></button><button type="button" class="stars" data-game="stars" aria-expanded="false"><span><b>Star Battle</b><small>Dogfights in open space</small></span></button><button type="button" class="war" data-game="war" aria-expanded="false"><span><b>City War</b><small>Two armies, three posts</small></span></button><button type="button" class="jump" data-game="jump" aria-expanded="false"><span><b>Universe Jump</b><small>New universe, new rules</small></span></button><div id="gamego" hidden></div></section>
   <nav id="tabs" role="tablist" aria-label="Menu"><button type="button" role="tab" data-tab="play">Play</button><button type="button" role="tab" data-tab="friends">Friends</button><button type="button" role="tab" data-tab="home">Home</button><button type="button" role="tab" data-tab="hero">Hero</button></nav>
   <div id="heroname" aria-hidden="true"></div>
@@ -85,6 +88,8 @@
   <button id="phonebtn" type="button" aria-label="Phone (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v20H7zM11 19h2"/></svg><b>P</b></button>
   <div id="talk"><button id="mic" type="button"></button></div>
   </div>
+  <button id="hand" type="button" hidden><i><img alt=""></i><b>H</b><span></span></button>
+  <div id="jobs" hidden aria-label="Small jobs"></div>
   <div id="sketch"><canvas width="128" height="128" aria-hidden="true"></canvas><div><b></b><small></small></div></div>
   <div id="realmcard"></div>
   <div id="chat"><div id="log"></div><input id="say" maxlength="160" hidden aria-label="Chat message"></div>
@@ -97,6 +102,7 @@
 <div id="cutin" aria-hidden="true"></div>
 <div id="comic" role="dialog" aria-label="Comic" hidden></div>
 <div id="choice" hidden></div>
+<section id="brief" role="dialog" aria-label="Next chapter" hidden></section>
 <div id="film" role="dialog" aria-label="Scene" hidden><div class="title"></div><strong class="bang"></strong><p class="line" aria-live="polite"></p><div class="pick" hidden></div><footer><button class="skip" type="button">Skip scene</button><button class="next" type="button">Next</button></footer></div>
 <aside id="phone" hidden aria-label="Phone"><div id="phone-top"><span>Messages</span><button id="phoneclose" type="button">Close</button></div><div id="phone-body"></div></aside>
 
@@ -130,7 +136,7 @@
       <div class="keys">
         <dl class="ship"><dt>Mouse</dt><dd>Steer</dd><dt>W S</dt><dd>Faster, slower</dd><dt>A D</dt><dd>Slide left, right</dd><dt>Space / X</dt><dd>Rise, sink</dd><dt>Shift</dt><dd>Boost</dd><dt>Left click</dt><dd>Lasers</dd><dt>Q / right click</dt><dd>Seekers: six homing missiles</dd><dt>E</dt><dd>Barrel roll, with a shield</dd><dt>R</dt><dd>Nova</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>Tab</dt><dd>This panel</dd></dl>
         <dl class="inked"><dt>Hold right click</dt><dd>Draw with the mouse, let go to throw. B works too</dd><dt>Fuse</dt><dd>Throw a drawing at one that is still glowing</dd><dt>Shapes</dt><dd>Line, zigzag, circle, heart, star, spiral, wave</dd><dt>Body camera</dt><dd>Left hand up holds the brush, right hand draws</dd></dl>
-        <dl class="city"><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
+        <dl class="city"><dt>WASD</dt><dd>Move</dd><dt>Shift</dt><dd>Sprint. In the air, hold to swing</dd><dt>Space</dt><dd>Jump twice, hold at a wall to climb</dd><dt>Left click</dt><dd>Shoot</dd><dt>Right click / F</dt><dd>Sword</dd><dt>Q E R</dt><dd>Powers</dd><dt>G</dt><dd>Drive a car</dd><dt>H</dt><dd>Take your partner's hand, or do a move together</dd><dt>P</dt><dd>Phone: partner and family (solo)</dd><dt>Z</dt><dd>Kneel and mourn, or bring back a friend</dd><dt>X</dt><dd>Cheer</dd><dt>V</dt><dd>Say a hero line</dd><dt>T</dt><dd>Microphone</dd><dt>Enter / U</dt><dd>Chat to all / crew</dd><dt>C</dt><dd>Body camera</dd><dt>Tab</dt><dd>This panel</dd></dl>
         <dl class="body"><dt>Right fist forward</dt><dd>Shoot</dd><dt>Right hand chops down</dt><dd>Sword</dd><dt>Both hands forward</dt><dd>Power Q</dd><dt>Left hand up</dt><dd>Power E</dd><dt>Both hands up</dt><dd>Ultimate R</dd><dt>Left fist forward, or jog</dt><dd>Run</dd><dt>Lean</dt><dd>Turn</dd><dt>Hop</dt><dd>Jump</dd></dl>
       </div>
     </section>
