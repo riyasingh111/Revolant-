@@ -22,7 +22,7 @@ Open http://localhost:4870 in Chrome or Edge.
 | City War | Two armies fight for posts A, B and C. Hold more posts than the enemy to drain its 150 tickets first |
 | Universe Jump | Six universes with different rules: low gravity, a drawn world, being a giant, double speed, neon rain, no colour. Find three shards, reach the gate, three lives |
 | Free city, solo | Rift battles, plus phone chats with your partner and family, a fall you may or may not stop, and what comes after |
-| Host friends | Gives a 5-letter code and an invite link. Co-op or versus, up to 12 players |
+| Host friends | Gives a 5-letter code and an invite link. Co-op, versus or Traitor, up to 12 players. In Traitor one of you is secretly told to take the others down, and the crew has to work out who |
 | Join the world | Joins any open public city on this server |
 
 The loading screen is a small one-button game with a dedication. It comes back while a sleeping game server wakes up (`public/wait.js`).
@@ -30,6 +30,14 @@ The loading screen is a small one-button game with a dedication. It comes back w
 Each hero has a world, a vision and a mission, with a short film the first time you play them. Every story chapter opens with what happened, what changed and what to do, plus up to two optional small jobs (`tale.js`, `jobs.js`). In both seasons, and in the free city after a rescue, your partner fights beside you (`pair.js`). Lines are dealt like cards, so nothing repeats until everything was heard (`tell.js`).
 
 Realms change every two waves: Volthaven, The Aurora, The World's End, The Afterlife. Skyline summer and Two Skies can be chosen from Free city. Story progress is saved in your browser. A Warden boss arrives every third wave.
+
+## Between the fights
+- **Money and shops:** fights, tasks and secret missions pay. Four stalls sell health, guns, gadgets and powers.
+- **Tasks:** drive somebody across town, find lost parcels, guard a place, chase or race. Each has a short story. When one ends, the city can change its rules for a while.
+- **Secret missions:** a stranger texts you, alone or with friends.
+- **Villains who switch:** some give up. Walk over and press G to take them on.
+- **Riding together:** friends climb on your car and shoot while you drive. Friends' voices are clearer, and the game gets quieter while they talk.
+- **Lucky star:** finishes one job or task when you are stuck. Every chapter has one free, everybody starts with one, and shops sell more.
 
 ## Controls
 
@@ -44,7 +52,10 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 | R | Ultimate | Both hands up |
 | Space | Jump twice; hold at a wall to climb | Hop |
 | Shift, held in the air | Swing on a line between buildings | |
-| G | Drive | |
+| G | Drive, ride on a friend's car, or take on a villain who gave up | |
+| B | Shop, beside a stall | |
+| J | Lucky star: finish one job or task | |
+| Y | Traitor games: turn on the friend you are looking at | |
 | H | Take your partner's hand or let go. When the ring around their face is full: a move together | |
 | P | Phone: partner and family (solo) | |
 | Z | Mourn, or bring back a fallen friend | |
