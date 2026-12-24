@@ -76,7 +76,8 @@ By default only this computer can connect. To play over the internet, put the fo
 ## The realistic look
 
 - `tools/sculpt.mjs` carves every body, face and hand from mathematical shapes and writes them to `public/models`. Run `node tools/sculpt.mjs` to rebuild all of them (about 8 seconds), or add names such as `head-wren` for a few.
-- `flesh.js` puts those bodies on the characters: skin, eyes, hair, cloth, expressions and blinking. `surface.js` makes the weave, leather, metal, stone and brick grain. No downloaded art is used.
+- `flesh.js` puts those bodies on the characters: skin, eyes, hair, cloth, expressions and blinking. `surface.js` holds the grain of every surface. Knit, leather, metal, brick, asphalt and concrete are scans of real materials in `public/scans`; skin, hex mesh and rock are computed.
+- The scans come from [ambientCG](https://ambientcg.com) (Fabric085, Leather026, Leather037, Metal049A, Metal063, Bricks105, Asphalt033, Concrete048), licensed under Creative Commons CC0 1.0. `tools/scans.ps1` makes the small versions from the originals.
 - `street.js` has the cars, trees and passers-by; `world.js` the buildings, road and sky; `air.js` the contact shadows, wet-road reflections, haze and lens focus.
 - Tab, then Art style, switches between Realistic and Comic ink. Graphics: Fast turns off contact shadows and reflections on slower computers.
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PITCH, HALF, rng } from './shared.js';
-import { GLSL, RELIEF } from './surface.js';
+import { GLSL, RELIEF, PHOTO, TINT } from './surface.js';
 import { crown, trunk, crowd } from './street.js';
 import { walker } from './flesh.js';
 export { carMesh } from './street.js';
@@ -18,7 +18,7 @@ export const SUN = new THREE.Vector3(-0.72, 0.3, -0.62).normalize();
 const uNoise = (() => { const R = rng(4711), t = new THREE.DataTexture(Uint8Array.from({ length: 65536 }, () => R() * 256), 256, 256, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { value: t }; })();
 // Skip a flash light's whole calculation on pixels it does not reach (most of them, most of the time).
 { const c = THREE.ShaderChunk, k = c.lights_fragment_begin, i = k.indexOf('RE_Direct( directLight', k.indexOf('PointLight pointLight;')); if (i > 0) c.lights_fragment_begin = k.slice(0, i) + 'directLight.color *= 5. / max( 5., max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) );\n if ( directLight.visible ) ' + k.slice(i); }
-const RU = { uNoise, uSnow: { value: 0 }, uPale: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 }, uWet: { value: 1 }, uRelief: RELIEF };
+const RU = { uNoise, uSnow: { value: 0 }, uPale: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 }, uWet: { value: 1 }, uRelief: RELIEF, uPhoto: PHOTO };
 const WET = [1, 0.35, 0.5, 0, 0, 1];
 const REALM = [
   { sky: [1, 0, 0, 0], fog: 0x4c4a4e, den: 0.0042, sun: 0xffb27a, si: 4.2, a: 0x7f9bb4, b: 0x2e2824, hi: 0.35, u: [0, 0, 0] },
@@ -78,16 +78,16 @@ function groundMaterial() {
     Object.assign(s.uniforms, RU);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uSnow,uPale,uCrack,uTime,uWet;' + NOISE + GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uSnow,uPale,uCrack,uTime,uWet;' + NOISE + GLSL + TINT)
       .replace('#include <color_fragment>', `
       vec2 p=mod(vW.xz+30.,60.)-30.; vec2 a=abs(p);
       float road=1.-step(8.,min(a.x,a.y)), walk=(1.-step(11.,min(a.x,a.y)))*(1.-road);
       float n=fbm(vW.xz*.35), fine=vn(vW.xz*9.);
-      float puddle=(road>.5?smoothstep(.5,.62,fbm(vW.xz*.11+3.)):smoothstep(.62,.7,fbm(vW.xz*.2+9.))*walk)*uWet;vec4 rl=face(vW,vec3(0.,1.,0.),6.,road>.5?1.7:2.6),rs=face(vW+7.3,vec3(0.,1.,0.),6.,9.);
+      float puddle=(road>.5?smoothstep(.5,.62,fbm(vW.xz*.11+3.)):smoothstep(.62,.7,fbm(vW.xz*.2+9.))*walk)*uWet;vec4 rl=face(vW,vec3(0.,1.,0.),8.,road>.5?2.4:1.6);vec3 ph=tint(vW,vec3(0.,1.,0.),1.,road>.5?2.4:1.6);vec4 rs=face(vW+7.3,vec3(0.,1.,0.),6.,9.);
       vec3 g=mix(vec3(.115,.14,.12),vec3(.17,.18,.16),n);
       vec2 tile=abs(fract(vW.xz/1.5)-.5);
       vec3 pave=vec3(.25,.255,.25)*(.75+.35*n)*(1.-.35*smoothstep(.46,.5,max(tile.x,tile.y)));
-      vec3 asph=vec3(.05,.052,.055)*(.55+.55*rl.w+.45*rs.w)*mix(1.,.62,uWet);pave*=.62+.6*rl.w;pave*=mix(1.,.72,uWet*smoothstep(.35,.7,n));
+      vec3 asph=vec3(.05,.052,.055)*ph*(.6+.35*rl.w+.45*rs.w)*mix(1.,.62,uWet);pave*=ph*(.72+.42*rl.w);pave*=mix(1.,.72,uWet*smoothstep(.35,.7,n));
       g=mix(g,pave,walk); g=mix(g,asph,road);
       // lane paint along the longer free axis, crossings at junctions
       bool junction=a.x<8.&&a.y<8.;
@@ -110,7 +110,7 @@ function groundMaterial() {
       float cr=0.,cg=0.; if(uCrack>.001){float ck=abs(fbm(vW.xz*.075+11.)-.49); cr=uCrack*smoothstep(.028,.0,ck); cg=uCrack*smoothstep(.13,.0,ck);}
       diffuseColor.rgb=g*(1.-puddle*.45)*(1.-cr*.9);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {float near=1.-smoothstep(5.,42.,length(vViewPosition));normal=bend(normal,-vViewPosition,vW,(rl.xyz*vec3(1.,0.,1.)*1.1+rs.xyz*vec3(1.,0.,1.)*.5)*near*(1.-puddle*.97)*(1.-sn));}`)
+      {float near=1.-smoothstep(5.,42.,length(vViewPosition));normal=bend(normal,-vViewPosition,vW,(rl.xyz*vec3(1.,0.,1.)*1.6+rs.xyz*vec3(1.,0.,1.)*.5)*near*(1.-puddle*.97)*(1.-sn));}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(.93,mix(.5,.62,rl.w),uWet*(road*.8+.35)*(.55+.45*n)),.035,puddle);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=(g*3.+.01)*vec3(1.,.6,.3)*pool*.5*(1.-uPale*.8)+vec3(2.6,.62,.12)*cr*(.8+.3*sin(uTime*2.+vW.x*.2))+vec3(.5,.09,.02)*cg*cg;');
   };
@@ -123,7 +123,7 @@ function buildingMaterial() {
     Object.assign(s.uniforms, RU);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN2;varying float vS;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vN2=normal;vS=fract(instanceMatrix[3].x*.1371+instanceMatrix[3].z*.0713);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN2;varying float vS;uniform float uSnow,uPale,uCrack;' + NOISE + GLSL)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN2;varying float vS;uniform float uSnow,uPale,uCrack;' + NOISE + GLSL + TINT)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float side=1.-step(.5,abs(vN2.y));
       float u=abs(vN2.x)>.5?vW.z:vW.x; bool base=vW.y<3.2; float bay=base?3.9:(vS<.35?1.6:(vS<.7?2.4:4.8));
@@ -135,13 +135,13 @@ function buildingMaterial() {
       // The glass sits a hand's width behind the wall.
       vec3 vd=normalize(vW-cameraPosition); vec3 rd=vec3(abs(vN2.x)>.5?vd.z:vd.x,vd.y,max(.04,-dot(vd,vN2)));
       vec2 rf=f+rd.xy/rd.z*(vS<.35&&!base?.07:.24)/vec2(bay,3.2); vec2 bi=smoothstep(lo-aa,lo+aa,rf)*(1.-smoothstep(hi-aa,hi+aa,rf)); float reveal=win*(1.-bi.x*bi.y)*(1.-far)*side; win*=mix(bi.x*bi.y,1.,far); vec2 f0=f; if(side>.5&&far<.999)f=mix(f,clamp(rf,lo,hi),step(.001,win));
-      bool brick=side>.5&&vColor.r>vColor.b*3.; if(side<.5)diffuseColor.rgb=vec3(.13,.125,.12); vec4 rl=face(vW,vN2,brick?7.:6.,brick?1.3:3.4);
+      bool brick=side>.5&&vColor.r>vColor.b*3.; if(side<.5)diffuseColor.rgb=vec3(.13,.125,.12); vec4 rl=face(vW,vN2,brick?7.:9.,brick?1.2:3.4);vec3 ph=mix(vec3(1.),tint(vW,vN2,brick?0.:2.,brick?1.2:3.4),side);
       float ground=step(vW.y,3.2);
       float rnd=h21(id+vS*91.), lit=step(base?.25:.7,rnd)*win;
       float floorLit=step(.93,h21(vec2(id.y,vS*37.)))*win; lit=max(lit,floorLit*.8);
       lit=mix(lit,.1*side,far);
       float grime=fbm(vec2(u*.25,vW.y*.12)+vS*20.);
-      diffuseColor.rgb*=mix(.55,1.15,grime)*(brick?mix(.5,1.2,rl.w):mix(.72,1.12,rl.w));if(brick){float hb=h21(floor(vec2(u/.2167+.5*mod(floor(vW.y/.08125),2.),vW.y/.08125)));diffuseColor.rgb*=.78+.42*hb;diffuseColor.rgb=mix(vec3(.2,.19,.175),diffuseColor.rgb,mix(smoothstep(.12,.5,rl.w),1.,far));}
+      diffuseColor.rgb*=mix(.55,1.15,grime)*ph*(brick?mix(.62,1.16,rl.w):mix(.72,1.12,rl.w));if(brick)diffuseColor.rgb=mix(vec3(.2,.19,.175)*ph,diffuseColor.rgb,mix(smoothstep(.2,.55,rl.w),1.,far));
       float streak=side*fbm(vec2(u*1.9,vW.y*.07+vS*9.));diffuseColor.rgb*=mix(1.,.62,smoothstep(.45,.8,streak));diffuseColor.rgb*=mix(.5,1.,smoothstep(0.,1.4,vW.y));
       float under=side*(1.-win)*(1.-reveal)*(1.-far)*step(lo.x,f0.x)*step(f0.x,hi.x)*smoothstep(lo.y-.16,lo.y-.055,f0.y)*step(f0.y,lo.y-.05);diffuseColor.rgb*=1.-.35*under;diffuseColor.rgb*=1.-reveal*.55;
       diffuseColor.rgb=mix(diffuseColor.rgb,vS<.35?vec3(.3,.36,.39):vec3(.13,.15,.16),win*mix(.95,.6,far));

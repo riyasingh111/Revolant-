@@ -1,6 +1,6 @@
 // The sculpted people: loads the bodies, faces and hands made by tools/sculpt.mjs and dresses them in skin, hair and cloth.
 import * as THREE from 'three';
-import { TOON, RELIEF, GLSL, RIM, FINISH, LAYER } from './surface.js';
+import { TOON, RELIEF, GLSL, RIM, FINISH, LAYER, loadScans } from './surface.js';
 import { simplify } from './rig.js';
 
 const TILT = 0.95, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -16,7 +16,7 @@ async function fetchModel(name) {
   const b = await r.arrayBuffer(), [n, t] = new Uint32Array(b, 0, 2); let o = 8; const take = (T, k) => { const a = new T(b, o, k); o += a.byteLength; return a; };
   files.set(name, { n, P: take(Float32Array, n * 3), N: take(Int8Array, n * 4), J: take(Uint8Array, n * 4), W: take(Uint8Array, n * 4), I: take(Uint16Array, t) });
 }
-export const loadPeople = () => Promise.all(['body-m', 'body-f', 'body-mc', 'body-fc', 'hand', ...Object.keys(WHO).map(k => 'head-' + k)].map(fetchModel));
+export const loadPeople = () => Promise.all([loadScans(), ...['body-m', 'body-f', 'body-mc', 'body-fc', 'hand', ...Object.keys(WHO).map(k => 'head-' + k)].map(fetchModel)]);
 
 // ---------- Joints as they were while sculpting ----------
 const at = (x, y, z, r = 0) => new THREE.Matrix4().makeRotationZ(r).setPosition(x, y, z), under = (m, y) => m.clone().multiply(at(0, y, 0));
@@ -126,12 +126,12 @@ function headMaterial(id) {
 // ---------- Suits and clothes ----------
 // a: main cloth, b: panels, c: boots and gloves, line: piping; la/lb: what each is made of (see surface.js), ra/rb: roughness, ma/mb: metal.
 const W = LAYER, SUIT = {
-  tidewire: { a: '#0d2f3b', b: '#1c5f70', c: '#0a1a20', line: '#27c4d9', la: W.scale, lb: W.weave, ra: 0.42, rb: 0.5, ma: 0.25, mb: 0.1, glow: 0.8 }, cinderjack: { a: '#2a211e', b: '#5a2a18', c: '#191315', line: '#d9a040', la: W.weave, lb: W.leather, ra: 0.75, rb: 0.55, ma: 0, mb: 0 },
+  tidewire: { a: '#0d2f3b', b: '#1c5f70', c: '#0a1a20', line: '#27c4d9', la: W.scale, lb: W.weave, ra: 0.42, rb: 0.5, ma: 0.25, mb: 0.1, glow: 0.8 }, cinderjack: { a: '#2a211e', b: '#5a2a18', c: '#191315', line: '#d9a040', la: W.wool, lb: W.leather, ra: 0.75, rb: 0.55, ma: 0, mb: 0 },
   lumoth: { a: '#2f3b22', b: '#6d5426', c: '#3d2818', line: '#d9b04a', la: W.wool, lb: W.leather, ra: 0.85, rb: 0.6, ma: 0, mb: 0 }, basalt: { a: '#35373c', b: '#5a544b', c: '#26272c', line: '#ff5a30', la: W.stone, lb: W.stone, ra: 0.88, rb: 0.92, ma: 0, mb: 0, crack: 1 },
   vex: { a: '#141c1a', b: '#1d3a31', c: '#0d1412', line: '#c79d46', la: W.wool, lb: W.leather, ra: 0.8, rb: 0.5, ma: 0, mb: 0, stripe: 1 }, galewright: { a: '#17223f', b: '#4d3021', c: '#33211a', line: '#c89a48', la: W.wool, lb: W.leather, ra: 0.85, rb: 0.58, ma: 0, mb: 0 },
-  manyfold: { a: '#b9ab94', b: '#7a1a33', c: '#2a1c2c', line: '#c79a3c', la: W.weave, lb: W.leather, ra: 0.7, rb: 0.5, ma: 0, mb: 0 },
-  wren: { a: '#5d2f20', b: '#1f2733', c: '#2b1d15', line: '#c9b48c', la: W.leather, lb: W.wool, ra: 0.6, rb: 0.9 }, idris: { a: '#1f3f42', b: '#22242a', c: '#1c1512', line: '#c9ccc4', la: W.wool, lb: W.wool, ra: 0.9, rb: 0.9 }, mika: { a: '#3d4520', b: '#1c2029', c: '#24201d', line: '#c4a486', la: W.weave, lb: W.wool, ra: 0.75, rb: 0.9 },
-  nan: { a: '#5a324b', b: '#332a33', c: '#2a1d1a', line: '#cfc2aa', la: W.wool, lb: W.wool, ra: 0.95, rb: 0.9 }, pip: { a: '#1f5a8a', b: '#27303d', c: '#a03a2a', line: '#d8a93c', la: W.weave, lb: W.wool, ra: 0.7, rb: 0.9 }, registrar: { a: '#3a384c', b: '#2c2b3a', c: '#15131c', line: '#dcdcd6', la: W.wool, lb: W.wool, ra: 0.85, rb: 0.85 },
+  manyfold: { a: '#b9ab94', b: '#7a1a33', c: '#2a1c2c', line: '#c79a3c', la: W.wool, lb: W.leather, ra: 0.7, rb: 0.5, ma: 0, mb: 0 },
+  wren: { a: '#5d2f20', b: '#1f2733', c: '#2b1d15', line: '#c9b48c', la: W.leather, lb: W.wool, ra: 0.6, rb: 0.9 }, idris: { a: '#1f3f42', b: '#22242a', c: '#1c1512', line: '#c9ccc4', la: W.wool, lb: W.wool, ra: 0.9, rb: 0.9 }, mika: { a: '#3d4520', b: '#1c2029', c: '#24201d', line: '#c4a486', la: W.wool, lb: W.wool, ra: 0.75, rb: 0.9 },
+  nan: { a: '#5a324b', b: '#332a33', c: '#2a1d1a', line: '#cfc2aa', la: W.wool, lb: W.wool, ra: 0.95, rb: 0.9 }, pip: { a: '#1f5a8a', b: '#27303d', c: '#a03a2a', line: '#d8a93c', la: W.wool, lb: W.wool, ra: 0.7, rb: 0.9 }, registrar: { a: '#3a384c', b: '#2c2b3a', c: '#15131c', line: '#dcdcd6', la: W.wool, lb: W.wool, ra: 0.85, rb: 0.85 },
 };
 const BODY = `
  vec3 bn=normalize(vBn);float ax=abs(vB.x),ty=vB.y-1.04,arm=vZ.x,leg=vZ.y,hand=step(.5,vZ.z);vec2 rel=vec2(ax-.262,vB.y-1.46);float al=-(rel.x*${Math.sin(TILT).toFixed(5)}-rel.y*${Math.cos(TILT).toFixed(5)}),ac=rel.x*${Math.cos(TILT).toFixed(5)}+rel.y*${Math.sin(TILT).toFixed(5)};
@@ -150,10 +150,10 @@ const BODY = `
   boot=max(boot,hand);
  #endif
  float groove=smoothstep(.0042,.0012,ln),stitch=smoothstep(.0011,.0004,abs(ln-.0065))*step(.42,fract((vB.y+vB.x*.7+vB.z*.9)*150.));
- float lay=mix(mix(uL.x,uL.y,B),${W.leather}.,max(boot,shirt*0.));lay=mix(lay,${W.weave}.,shirt);lay=bare>.5?${W.skin}.:lay;float tile=bare>.5?.034:(lay==${W.leather}.?.075:(lay==${W.stone}.?.2:(lay==${W.scale}.?.085:.05)));
+ float lay=mix(mix(uL.x,uL.y,B),${W.hide}.,boot);lay=mix(lay,${W.weave}.,shirt);lay=bare>.5?${W.skin}.:lay;float tile=bare>.5?.034:(lay==${W.leather}.||lay==${W.hide}.?.24:(lay==${W.stone}.?.2:(lay==${W.scale}.?.085:(lay==${W.wool}.?.26:.05))));
  vec4 rl=slope(vB,bn,lay,tile);vec3 col=mix(mix(uA,uBc,B),uC,boot);col=mix(col,uLine*.8,shirt);col=mix(col,uSkin,bare);
  if(uStripe>.5&&B<.5&&boot<.5)col=mix(col,uLine,.16*smoothstep(.0016,.0006,abs(fract((isA>.5?ang*.06:(isL>.5?la_*.07:ta*.14))/.016)-.5)*.016));
- float wear=smoothstep(.45,.75,n3(vB*23.)*.6+n3(vB*90.)*.4);col*=mix(.8,1.1,rl.w)*mix(1.,.86,wear*(1.-bare));col=mix(col,col*.32,groove*.85);col=mix(col,mix(uLine,vec3(.6),.3),stitch*.4*(1.-bare));
+ float wear=smoothstep(.45,.75,n3(vB*23.)*.6+n3(vB*90.)*.4);bool scan=bare<.5&&(lay==${W.wool}.||lay==${W.leather}.||lay==${W.hide}.);col*=(scan?mix(.42,1.5,rl.w):mix(.8,1.1,rl.w))*mix(1.,.86,wear*(1.-bare));col=mix(col,col*.32,groove*.85);col=mix(col,mix(uLine,vec3(.6),.3),stitch*.4*(1.-bare));
  float ck=0.;if(uCrack>.5){ck=smoothstep(.026,.004,abs(n3(vB*15.)-.5));col*=.6+.7*rl.w;col*=1.-.85*ck;}
  diffuseColor.rgb*=col*mix(.38,1.,vAo);`;
 const bodyMats = new Map();
@@ -168,7 +168,7 @@ function bodyMaterial(id) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=position;vBn=normal;vAo=ao;vZ=vec3(0.);for(int i=0;i<4;i++){float j=skinIndex[i],w=skinWeight[i];if(j>3.5&&j<9.5)vZ.x+=w;if(j>9.5)vZ.y+=w;if(j==6.||j==9.)vZ.z+=w;}');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vB,vBn,vZ;varying float vAo;uniform float uToon,uStripe,uCrack,uGlow;uniform vec3 uA,uBc,uC,uLine,uSkin;uniform vec2 uL;uniform vec4 uR;uniform vec3 uOpen;' + GLSL)
       .replace('#include <color_fragment>', 'if(vZ.x<.5&&vB.y>' + (civil ? '1.572' : '1.605') + ')discard;' + BODY)
-      .replace('#include <normal_fragment_maps>', '{float near=smoothstep(9.,1.2,length(vViewPosition));vec3 g=rl.xyz*(bare>.5?.4:(uCrack>.5?1.5:.85))*near;normal=bend(normal,-vViewPosition,vB,g);float hgt=-.0016*groove-.004*ck;vec2 dh=vec2(dFdx(hgt),dFdy(hgt));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float d=dot(sx,r1);vec3 o=abs(d)*normal-sign(d)*(dh.x*r1+dh.y*r2);if(dot(o,o)>1e-20)normal=normalize(o);}')
+      .replace('#include <normal_fragment_maps>', '{float near=scan?smoothstep(16.,3.5,length(vViewPosition)):smoothstep(9.,1.2,length(vViewPosition));vec3 g=rl.xyz*(bare>.5?.4:(uCrack>.5?1.5:(scan?1.5:.85)))*near;normal=bend(normal,-vViewPosition,vB,g);float hgt=-.0016*groove-.004*ck;vec2 dh=vec2(dFdx(hgt),dFdy(hgt));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float d=dot(sx,r1);vec3 o=abs(d)*normal-sign(d)*(dh.x*r1+dh.y*r2);if(dot(o,o)>1e-20)normal=normalize(o);}')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(uR.x,uR.y,B),.48,boot);roughnessFactor=mix(roughnessFactor,.8,shirt);roughnessFactor=bare>.5?.55:roughnessFactor;roughnessFactor=clamp(roughnessFactor+(.5-rl.w)*.22+wear*.1,.08,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(uR.z,uR.w,B)*(1.-boot)*(1.-bare);')
       .replace('#include <emissivemap_fragment>', `${RIM}totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.42+uLine*ck*1.9+uLine*groove*uGlow*.55*(1.-boot);`).replace('#include <opaque_fragment>', FINISH.replace('INKED', '1.') + '\n#include <opaque_fragment>');

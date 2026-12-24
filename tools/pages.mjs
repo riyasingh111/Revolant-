@@ -24,6 +24,6 @@ if (!html.includes(tag)) throw new Error('index.html has no game-server tag');
 if (server !== 'none' && !/^wss:\/\/[\w.:/-]+$/.test(server)) throw new Error('The server address must start with wss://');
 fs.writeFileSync(page, html.replace(tag, tag.replace('content=""', `content="${server}"`)));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
-fs.writeFileSync(path.join(out, 'lib/LICENSES.txt'), 'three.js (lib/three, lib/addons)\n' + fs.readFileSync(path.join(mod, 'three/LICENSE'), 'utf8') + '\nMediaPipe Pose (lib/pose), Copyright The MediaPipe Authors, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0\n');
+fs.writeFileSync(path.join(out, 'lib/LICENSES.txt'), 'three.js (lib/three, lib/addons)\n' + fs.readFileSync(path.join(mod, 'three/LICENSE'), 'utf8') + '\nMediaPipe Pose (lib/pose), Copyright The MediaPipe Authors, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0\n\nMaterial scans (scans/) from ambientCG.com, CC0 1.0: Fabric085, Leather026, Leather037, Metal049A, Metal063, Bricks105, Asphalt033, Concrete048\n');
 let n = 0, size = 0; for (const f of fs.readdirSync(out, { recursive: true, withFileTypes: true })) if (f.isFile()) { n++; size += fs.statSync(path.join(f.parentPath, f.name)).size; }
 console.log(`dist/: ${n} files, ${(size / 1e6).toFixed(1)} MB, server: ${server}`);
