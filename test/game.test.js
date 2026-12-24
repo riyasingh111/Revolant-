@@ -90,5 +90,11 @@ test('a friend can bring you back, realms start where chosen, story pauses only 
   c.send({ t: 'revive', id: b.id }); await new Promise(r => setTimeout(r, 200)); assert.ok(!b.log.some(m => m.t === 'revive'), 'rivals cannot revive');
   a.send({ t: 'revive', id: b.id }); await b.wait(m => m.t === 'revive' && m.id === b.id); for (const q of [a, b, c]) q.ws.close();
 });
+test('a crowd in the first wave gives you time to react', async () => {
+  const a = new Bot({ mode: 'solo', name: 'S', hero: 'vex' }), w = await a.wait(m => m.t === 'wave', 12000); let until = 0;
+  const timer = setInterval(() => a.send({ t: 'st', p: [w.rift.x, 0, w.rift.z + 4], y: 0, h: 0, a: 0 }), 60);
+  await a.wait(m => m.t === 'hurt' && m.id === a.id, 9000); const t0 = Date.now(); await a.wait(m => m.t === 'down' && m.id === a.id, 40000); clearInterval(timer); until = (Date.now() - t0) / 1000; a.ws.close();
+  console.log('standing still survives ' + until.toFixed(1) + ' s'); assert.ok(until > 9, 'standing still in the crowd lasts ' + until);
+});
 test('solo story can hold the next rift', async () => { const a = new Bot({ mode: 'solo', hero: 'vex' }); await a.wait(m => m.t === 'welcome'); a.send({ t: 'hold', s: 60 }); await a.wait(m => m.t === 'snap' && m.next > 50); a.ws.close(); });
 });

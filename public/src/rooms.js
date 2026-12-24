@@ -1,5 +1,5 @@
 // Rooms, enemies and damage. The server runs this for everyone; without a server the browser runs it for solo play.
-import { makeCity, indexCity, collide, groundAt, streetSpot, HEROES, CREWS } from './shared.js';
+import { makeCity, indexCity, collide, groundAt, streetSpot, HEROES, CREWS, LIFE } from './shared.js';
 
 const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15, VERSUS_GOAL = 25; // KEEP: how long an empty friends' city waits, in ms
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
@@ -62,7 +62,7 @@ class Room {
     this.all({ t: 'mhit', id: m.id, d: Math.round(d), by: p.id });
     if (m.hp <= 0) {
       this.mobs.delete(m.id);
-      p.kills++; p.score += MOBS[m.kind].score;
+      p.kills++; p.score += MOBS[m.kind].score; if (p.hp > 0) p.hp = Math.min(p.max, p.hp + p.max * 0.06); // a takedown gives a little breath back
       this.all({ t: 'mdie', id: m.id, k: m.kind, by: p.id, p: [r2(m.x), r2(m.y), r2(m.z)] });
       if (m.kind === 'warden') for (const o of [...this.mobs.values()]) { this.mobs.delete(o.id); this.all({ t: 'mdie', id: o.id, k: o.kind, by: p.id, p: [r2(o.x), r2(o.y), r2(o.z)] }); }
     }
@@ -108,7 +108,7 @@ class Room {
       if (!this.lock) { const k = Math.floor((this.wave - 1) / 2); this.realm = k ? (this.realm0 + k) % 4 : this.realm0; }
       this.all({ t: 'wave', n: this.wave, boss, rift: spot, realm: this.realm });
       this.later(3, () => {
-        const count = Math.min(20, 4 + this.wave * 2 + this.players.size * 2);
+        const count = Math.min(20, Math.round(3 + this.wave * 1.6 + this.players.size * 1.6));
         for (let i = 0; i < count; i++) this.later(i * 0.35, () => {
           const a = Math.random() * 6.28, q = 2 + Math.random() * 5;
           this.spawn(Math.random() < 0.3 ? 'lancer' : 'husk', spot.x + Math.cos(a) * q, spot.z + Math.sin(a) * q);
@@ -144,9 +144,9 @@ class Room {
       if (d > keep) { mx = dx / d; mz = dz / d; }
       else if (m.kind === 'lancer' && d < 9) { mx = -dx / d; mz = -dz / d; }
       m.cd -= sdt;
-      if (m.cd <= 0 && d < k.reach && (m.kind !== 'husk' || Math.abs(dy) < 2.5)) {
-        m.cd = k.rate;
-        if (m.kind === 'husk') { this.all({ t: 'swing', id: m.id }); this.hurt(t, k.dmg, { name: 'a Husk' }); }
+      if (m.cd <= 0 && d < k.reach && (m.kind !== 'husk' || Math.abs(dy) < 2.5) && (m.kind === 'warden' || this.time >= t.next)) {
+        m.cd = k.rate; if (m.kind !== 'warden') t.next = this.time + Math.max(0.4, 0.85 - this.wave * 0.05); // a crowd takes turns, faster in later waves
+        if (m.kind === 'husk') { this.all({ t: 'swing', id: m.id }); this.later(0.28, () => { if (this.mobs.has(m.id) && t.hp > 0 && Math.hypot(t.x - m.x, t.z - m.z) < k.reach + 0.7 && Math.abs(t.y - m.y) < 2.5) this.hurt(t, k.dmg, { name: 'a Husk' }); }); } // step back or jump and it misses
         else if (m.kind === 'lancer') {
           const to = { x: t.x, y: t.y + 1, z: t.z }, fly = 0.35 + d / 45;
           this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly });
@@ -196,7 +196,7 @@ class Room {
     for (const m of [...this.mobs.values()]) { if (m.kind === 'rival') this.stepRival(m, dt); else this.stepMob(m, dt); }
     for (const p of this.players.values()) {
       p.budget = Math.min(4000, p.budget + 900 * dt);
-      if (p.hp > 0 && p.hp < p.max && this.time - p.lastHurt > 5) p.hp = Math.min(p.max, p.hp + 14 * dt);
+      if (p.hp > 0 && p.hp < p.max && this.time - p.lastHurt > 3.5) p.hp = Math.min(p.max, p.hp + p.max * 0.12 * dt);
       if (p.hp > 0 && (p.histT -= dt) <= 0) { p.histT = 0.5; p.hist.push(p.hp); if (p.hist.length > 7) p.hist.shift(); }
     }
     this.all({
@@ -272,7 +272,7 @@ export function connect(ws) {
       }
       const s = r.rift ? beside(r.rift) : { x: 0, z: 30 };
       room = r;
-      me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: HEROES[hero].hp, hp: HEROES[hero].hp, x: s.x, y: 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + 4, lastHurt: -9, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
+      me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: HEROES[hero].hp * LIFE, hp: HEROES[hero].hp * LIFE, x: s.x, y: 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + (r.versus ? 4 : 6), lastHurt: -9, next: 0, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
       r.players.set(me.id, me);
       send({ t: 'welcome', id: me.id, code: r.code, kind: r.kind, versus: r.versus, goal: VERSUS_GOAL, cars: r.cars, wave: r.wave, rift: r.rift, realm: r.realm, at: [me.x, me.y, me.z] });
       r.roster();
@@ -301,7 +301,7 @@ export function connect(ws) {
         me.budget -= d;
         if (m.w === 'p') {
           if (!room.versus || o.crew === me.crew || o.hp <= 0 || room.time < o.safeUntil) return;
-          room.hurt(o, d * 0.6, me);
+          room.hurt(o, d * 0.6 * LIFE, me); // duels between players last as long as before
           if (o.ws.readyState === 1) o.ws.send(JSON.stringify({ t: 'push', k }));
         } else room.hitMob(me, o, d, k[0] || 0, k[1] || 0, k[2] || 0);
         return;
@@ -326,7 +326,7 @@ export function connect(ws) {
       case 'respawn': {
         if (me.hp > 0 || !cool('respawn', 2)) return;
         const s = streetSpot(Math.random);
-        Object.assign(me, { hp: me.max, x: s.x, y: 0, z: s.z, safeUntil: room.time + 3, hist: [] });
+        Object.assign(me, { hp: me.max, x: s.x, y: 0, z: s.z, safeUntil: room.time + (room.versus ? 3 : 5), hist: [] });
         send({ t: 'spawn', at: [s.x, 0, s.z] });
         return;
       }
