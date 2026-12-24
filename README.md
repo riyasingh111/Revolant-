@@ -46,6 +46,10 @@ Realms change every two waves: Volthaven, The Aurora, The World's End, The After
 | C | Body camera on or off. Also on the front page under **Play with your body** | |
 | Tab | Players, crews, invite link, settings | |
 
+### Phones and tablets
+
+Touch controls appear by themselves (add `?touch` to the address to see them on a computer). The left thumb moves, and pushing all the way runs. The right thumb looks around. Shooting aims at whoever is ahead. Swing and Jump can be held. Driving, reviving and mourning share one button that appears when it is useful. It plays upright or sideways.
+
 In a filmed scene: Space or Next for the next line, Skip scene to leave.
 
 In a comic page: Space or Enter for the next panel, Esc to skip. Jokes, the art style and the voice changer can be turned off in the Tab menu.
@@ -60,6 +64,8 @@ By default only this computer can connect. To play over the internet, put the fo
 
 - Start command `npm start`, with `HOST=0.0.0.0`. Most hosts set `PORT` themselves.
 - Use an **https** address. Browsers block the camera and microphone on plain http.
+- `render.yaml` sets all of this up on [Render](https://render.com)'s free plan, for the page on GitHub Pages. The free server sleeps after 15 minutes without players and takes about a minute to wake; the game waits and says so.
+- If the connection drops, players return to the same city by themselves. An empty friends' city is kept for five minutes.
 - If the host's proxy changes the Host header, set `PUBLIC_HOST` to your domain.
 - Voice connects players directly, using a public Google STUN server, so players in a call can see each other's IP address. Some strict networks also need a TURN server, which is not included.
 
@@ -67,7 +73,7 @@ By default only this computer can connect. To play over the internet, put the fo
 
 - Damage and movement are sent by each player's browser with only basic limits, so a determined cheater could cheat.
 - There are no accounts, reporting, blocking or moderation. Voice and chat with strangers need these.
-- One server process holds every city in memory. Restarting it ends all matches.
+- One server process holds every city in memory. Restarting it resets every city; friends meet again under the same code.
 
 ## Tests
 

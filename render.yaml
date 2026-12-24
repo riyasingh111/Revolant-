@@ -1,0 +1,16 @@
+# The online game server on Render's free plan. The game's files stay on GitHub Pages; this only carries matches.
+services:
+  - type: web
+    name: volthaven-play
+    runtime: node
+    plan: free
+    region: singapore
+    branch: github-pages-launch
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PUBLIC_HOST
+        value: riyasingh111.github.io
