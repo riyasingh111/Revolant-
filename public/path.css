@@ -59,3 +59,18 @@ body:not(.touch) .sheet footer { position: sticky; bottom: 0; z-index: 1; paddin
 /* On a phone the way out sits under the map, never over the street */
 body.touch #carry { position: absolute; left: var(--l); top: calc(var(--t) + 98px); margin: 0; font-size: 13px; padding: 5px 11px; z-index: 2; } body.touch #hint { max-width: min(340px, 78vw); font-size: 12.5px; } body.quest.touch #boss { top: calc(var(--t) + 78px); }
 @media (orientation: portrait) { body.touch #carry { top: calc(var(--t) + 210px); } body.quest.touch #boss { top: calc(var(--t) + 196px); } }
+/* A mission card stands alone: nothing of the street's text behind it */
+body:has(#brief.quest:not([hidden])) #hud { visibility: hidden; }
+/* The hero screen's teacher */
+.real .t7 { --k: #d9a441; } #meter { height: 10px; background: rgba(0,0,0,.5); border-radius: 5px; overflow: hidden; margin: 4px 0 8px; } #meter i { display: block; height: 100%; background: #6fe08a; transform: scaleX(0); transform-origin: left; transition: transform .06s linear; }
+.fix { background: rgba(255,200,58,.12); border: 1px solid rgba(255,200,58,.5); padding: 10px 12px; margin: 4px 0 10px; } .fix ol { margin: 0 0 9px; padding-left: 21px; font-size: 15px; line-height: 1.35; } .fix li + li { margin-top: 4px; } .fix button, .fix input { width: 100%; min-height: 40px; }
+#side .t6 p#camsay, #side .t6 p, #side .t7 p { display: block; font-size: 15px; line-height: 1.3; margin: 3px 0 8px; } #side .t6 #camsay { color: #ffe3a0; } #side .t6 #camsay:empty { display: none; } #camfix:empty, #micfix:empty { display: none; }
+#side .t7 .ck { display: flex; gap: 9px; align-items: center; font-size: 15px; margin-top: 9px; min-height: 28px; } #side #origin { width: 100%; }
+#coach h2 + p { margin: 3px 0 9px; font-size: 15px; } #coach h2:not(:first-child) { margin-top: 15px; }
+#coach .keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0; font-size: 15px; line-height: 1.28; } #coach .keys dt { color: var(--hero); font-weight: 700; } #coach .keys dd { margin: 0; color: #dfe5ea; }
+#coach .moves { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; } #coach .moves li { display: flex; align-items: center; gap: 11px; padding: 5px 9px; background: rgba(255,255,255,.05); position: relative; transition: background .2s; } #coach .moves li.now { background: color-mix(in srgb, var(--hero) 40%, transparent); }
+#coach .moves b { display: block; font-size: 15.5px; color: #f2f4f6; } #coach .moves span { display: block; font-size: 14px; color: #b7c0c8; line-height: 1.25; } #coach .moves svg { width: 40px; height: 50px; flex: none; fill: none; stroke: #aab4bd; stroke-width: 3; stroke-linecap: round; } #coach .moves svg .fill { fill: #aab4bd; stroke: none; } #coach .moves svg .on { stroke: var(--hero); } #coach .moves svg .fill.on { fill: var(--hero); }
+#coach .moves li.done::after { content: ""; margin-left: auto; flex: none; width: 15px; height: 8px; border: solid #6fe08a; border-width: 0 0 3px 3px; transform: translateY(-3px) rotate(-45deg); }
+/* Phones: one title at a time, each in its own place */
+body.touch #realmcard { padding-top: 44vh; } body.touch #top { width: max-content; max-width: 88vw; box-sizing: border-box; } body.touch #top #hint { white-space: normal; text-wrap: balance; } body.touch #hud:has(#realmcard.go) #caption { transition-delay: 0s; }
+@media (orientation: portrait) { body.touch #realmcard { padding-top: 48vh; } }

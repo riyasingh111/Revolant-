@@ -22,16 +22,18 @@ export function street(a, b, exit) {
   }
   return best.filter((p, i) => !i || Math.hypot(p.x - best[i - 1].x, p.z - best[i - 1].z) > 0.5);
 }
+// The middle of the nearest road, looking along it towards q.
+export function onRoad(p, q) { const x = off(p.x) < off(p.z), at = x ? { x: line(p.x), z: p.z } : { x: p.x, z: line(p.z) }; return { ...at, yaw: x ? (q && q.z > p.z ? Math.PI : 0) : q && q.x > p.x ? -Math.PI / 2 : Math.PI / 2 }; }
 // Nothing solid between two points on the ground.
-export function clear(city, a, b) { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L / 0.8); for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; for (const o of city.near(x, z)) if (Math.abs(x - o.x) < o.hx + 0.42 && Math.abs(z - o.z) < o.hz + 0.42) return false; } return true; }
+export function clear(city, a, b, w = 0.42) { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(L / 0.8); for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; for (const o of city.near(x, z)) if (Math.abs(x - o.x) < o.hx + w && Math.abs(z - o.z) < o.hz + w) return false; } return true; }
 // The way as you would walk it: straight on to the furthest corner you can already see.
-const ahead = (city, p) => { for (let k = p.length - 1; k > 1; k--) if (Math.hypot(p[k].x - p[0].x, p[k].z - p[0].z) < 90 && clear(city, p[0], p[k])) return [p[0], ...p.slice(k)];
+const ahead = (city, p, w) => { for (let k = p.length - 1; k > 1; k--) if (Math.hypot(p[k].x - p[0].x, p[k].z - p[0].z) < 90 && clear(city, p[0], p[k], w)) return [p[0], ...p.slice(k)];
   // A parked car between you and the road: round it.
-  if (p.length > 2 && !clear(city, p[0], p[1])) for (const s of [2, 4, 6, 8, 10, 13, 16]) for (const g of [s, -s]) for (const out of [1, 0.55, 0]) { const x = Math.abs(p[1].x - p[0].x) > Math.abs(p[1].z - p[0].z), q = x ? { x: p[0].x + (p[1].x - p[0].x) * out, z: p[1].z + g } : { x: p[1].x + g, z: p[0].z + (p[1].z - p[0].z) * out }; if (clear(city, p[0], q)) return [p[0], q, ...(clear(city, q, p[2]) ? p.slice(2) : p.slice(1))]; }
+  if (p.length > 2 && !clear(city, p[0], p[1], w)) for (const s of [2, 4, 6, 8, 10, 13, 16]) for (const g of [s, -s]) for (const out of [1, 0.55, 0]) { const x = Math.abs(p[1].x - p[0].x) > Math.abs(p[1].z - p[0].z), q = x ? { x: p[0].x + (p[1].x - p[0].x) * out, z: p[1].z + g } : { x: p[1].x + g, z: p[0].z + (p[1].z - p[0].z) * out }; if (clear(city, p[0], q, w)) return [p[0], q, ...(clear(city, q, p[2], w) ? p.slice(2) : p.slice(1))]; }
   return p;
 };
 // Points with a height. wall: the side you climb. air: you are already up, so it goes straight there.
-export function route(city, me, T) {
+export function route(city, me, T, w) { // w: half as wide as you are, for a car
   let b = under(city, T); const flat = Math.hypot(T.x - me.x, T.z - me.z), high = me.y > 6;
   if (b && Math.abs(me.x - b.x) < b.hx + 0.5 && Math.abs(me.z - b.z) < b.hz + 0.5 && me.y > b.h - 1) return { b, there: true, pts: [] };
   // A stepped tower: first the wide part, then the narrow one that stands on its roof.
@@ -48,5 +50,5 @@ export function route(city, me, T) {
     }
   }
   if (high || (T.y > 6 && !b && flat < 8)) { const pts = [], n = 12; for (let i = 0; i <= n; i++) { const k = i / n; pts.push({ x: me.x + (T.x - me.x) * k, y: me.y + 1 + (T.y - me.y - 1) * k + Math.sin(k * Math.PI) * Math.min(12, flat * 0.16), z: me.z + (T.z - me.z) * k, air: 1 }); } return { b, air: true, pts, walk: flat }; }
-  const p = flat < 26 && (off(me.x) < 9 && off(T.x) < 9 && line(me.x) === line(T.x) || off(me.z) < 9 && off(T.z) < 9 && line(me.z) === line(T.z)) ? [{ x: me.x, z: me.z }, { x: T.x, z: T.z }] : ahead(city, street(me, T)), pts = p.map(q => ({ x: q.x, y: 0, z: q.z })); if (T.y > 6) pts.push({ x: T.x, y: T.y - 1, z: T.z, up: 1 }); return { b: null, pts, walk: len(p) };
+  const p = flat < 26 && (off(me.x) < 9 && off(T.x) < 9 && line(me.x) === line(T.x) || off(me.z) < 9 && off(T.z) < 9 && line(me.z) === line(T.z)) ? [{ x: me.x, z: me.z }, { x: T.x, z: T.z }] : ahead(city, street(me, T), w), pts = p.map(q => ({ x: q.x, y: 0, z: q.z })); if (T.y > 6) pts.push({ x: T.x, y: T.y - 1, z: T.z, up: 1 }); return { b: null, pts, walk: len(p) };
 }

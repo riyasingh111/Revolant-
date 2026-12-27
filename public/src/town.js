@@ -52,6 +52,8 @@ export class Town {
   sign(n) { const k = this.signs ||= {}; return k[n] ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: this.picture(768, 128, x => { x.fillStyle = '#14100c'; x.fillRect(0, 0, 768, 128); x.fillStyle = '#ffd89a'; x.font = '700 76px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.fillText(n, 384, 90, 730); }) }); }
   get shop() { if (!this.shops || this.me.car >= 0 || this.me.pos.y > 4 || this.S.dead) return null; return SHOPS.find(s => flat(s, this.me.pos) < 5) || null; }
   visit() { return this.enterShop(SHOPS[1]); }
+  // Whoever is on this street and is speaking right now.
+  mouth(who) { const me = this.me.pos, all = who === 'mom' ? [...this.moms.values()].filter(o => o.on).map(o => o.h) : [...this.stalls.filter(s => s.keeper && s.s.who === who && flat(s.s, me) < 20).map(s => s.keeper), this.walk?.h, this.prey]; return all.find(h => h && (who === 'mom' || h.hero === who))?.mouth || null; }
   enterShop(at) { const s = at || this.shop; if (!s) return false; this.at = s; this.hello = tell('keep.' + s.who, KEEPER[s.who]); this.draw(); this.snd.as(s.who, this.hello); return true; }
   draw() {
     const s = this.at, box = $('#shop'); if (!s) return; const head = el('header'), im = el('img'), say = el('div'); im.src = this.faces()[s.who]; im.alt = ''; say.append(el('h2', s.n), el('p', this.hello)); head.append(im, say, el('strong', '$' + this.cash)); const focus = box.contains(document.activeElement) && document.activeElement.dataset.good, list = el('div', undefined, 'goods');

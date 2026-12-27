@@ -4,12 +4,14 @@ import { Gestures } from './gestures.js';
 const POSE = new URL('../lib/pose/', import.meta.url).href;
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [24, 26]];
 
+const SAY = { sword: 'Sword!', q: 'First power!', e: 'Second power!', r: 'Big power!', jump: 'Jump!' };
+
 export class BodyCam {
   constructor(canvas) { this.canvas = canvas; this.on = false; this.g = new Gestures(); this.out = null; this.queue = {}; }
 
   async start() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('The camera needs localhost or an https address.');
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false });
     try {
       if (!window.Pose) await new Promise((ok, no) => {
         const s = document.createElement('script');
@@ -25,14 +27,18 @@ export class BodyCam {
         this.pose.onResults(r => this.result(r));
       }
     } catch (e) { stream.getTracks().forEach(t => t.stop()); throw e; }
-    this.stream = stream; this.on = true; this.g.reset(); this.fitSent = false;
-    this.loop();
+    this.stream = stream; this.on = true; this.seen = false; this.g.reset(); this.fitSent = false;
+    this.warm(); this.loop();
   }
 
   stop() {
     this.on = false; this.out = null;
     this.stream?.getTracks().forEach(t => t.stop());
   }
+
+  // Your own picture while body tracking loads: the first time that is a few megabytes.
+  warm() { if (!this.on || this.seen) return; const x = this.canvas.getContext('2d'), W = this.canvas.width, H = this.canvas.height; x.save(); x.translate(W, 0); x.scale(-1, 1); x.drawImage(this.video, 0, 0, W, H); x.restore(); this.label('Getting ready' + '.'.repeat(1 + Math.floor(performance.now() / 400) % 3)); setTimeout(() => this.warm(), 90); }
+  label(s) { const x = this.canvas.getContext('2d'), H = this.canvas.height; x.fillStyle = 'rgba(6,10,13,.72)'; x.fillRect(0, H - 24, this.canvas.width, 24); x.fillStyle = '#fff'; x.font = '600 14px Bahnschrift, sans-serif'; x.fillText(s, 8, H - 8); }
 
   async loop() {
     while (this.on) {
@@ -45,11 +51,12 @@ export class BodyCam {
   }
 
   result(r) {
-    if (!this.on) return;
+    if (!this.on) return; if (!this.seen) { this.seen = true; this.onready?.(); }
     const o = this.g.update(r.poseWorldLandmarks, r.poseLandmarks, performance.now() / 1000);
     for (const k of ['sword', 'q', 'e', 'r', 'jump']) if (o[k]) this.queue[k] = true;
     this.out = o; this.at = performance.now();
     if (this.g.fit && !this.fitSent) { this.fitSent = true; this.onfit?.(this.g.fit); }
+    this.onmove?.(o); for (const k in SAY) if (o[k]) { this.did = SAY[k]; this.didAt = this.at; }
     this.draw(r.poseLandmarks, o);
   }
 
@@ -68,8 +75,8 @@ export class BodyCam {
       }
     }
     x.restore();
-    const label = !lm ? 'Step into view' : !o.ok ? 'Stand still, fitting ' + Math.round(o.progress * 100) + '%'
-      : [o.fire && 'Shoot', o.run && 'Run', o.turn && (o.turn > 0 ? 'Turn right' : 'Turn left')].filter(Boolean).join(' + ') || 'Tracking you';
-    x.fillStyle = '#fff'; x.font = '600 13px Bahnschrift, sans-serif'; x.fillText(label, 8, H - 9);
+    const label = !lm ? 'I cannot see your shoulders. Step back' : !o.ok ? 'Stand still, fitting ' + Math.round(o.progress * 100) + '%'
+      : performance.now() - (this.didAt || -9e9) < 900 ? this.did : [o.fire && 'Shoot', o.run && 'Run', o.turn && (o.turn > 0 ? 'Turn right' : 'Turn left')].filter(Boolean).join(' + ') || 'Tracking you';
+    this.label(label);
   }
 }
