@@ -96,7 +96,7 @@ export class QuestPlay {
     const v = this.v, M = this.M, T = this.touch(), me = this.me, say = s => words(s, T); if (!v || v.s !== 'play' || M.k === 'lesson') return '';
     const near = kind => { let q = 1e9; for (const m of this.mobs.values()) if (m.kind === kind) q = Math.min(q, m.pos.distanceTo(me.pos)); return q; }, armed = me.ult >= 100 && (M.arms === 'all' || M.arms === 'power');
     if (M.k === 'roofs') return climb(w, me, T, M.lava ? 'star' : 'flag');
-    if (M.k === 'sky') return w.walk > 9 && me.pos.y < 6 ? `Follow the gold arrows to the star, ${Math.round(w.walk)} m` : say(me.pos.y < 6 ? 'It is right above you: {jump}, and again in the air' : 'Fly into it. In the air, {swing} to go further');
+    if (M.k === 'sky') return w.walk > 9 && me.pos.y < 6 ? `Follow the gold arrows to the star, ${Math.round(w.walk)} m` : say(me.pos.y < 6 ? 'It is right above you: {jump}, and again in the air' : me.pos.y < w.pts.at(-1).y - 5 && me.vel.y < 1 ? '{jump} again now' : 'Fly into it. In the air, {swing} to go further');
     if (M.k === 'gates') return me.car < 0 ? say(d > 7 ? `Follow the gold arrows to your car, ${Math.round(w.walk || d)} m` : '{g} to get in') : 'Drive through the big gold ring';
     if (M.k === 'bombs') return d > 5 ? `Follow the gold arrows to the bomb, ${Math.round(w.walk || d)} m` : 'Stay inside the ring until it is full';
     if (M.k === 'chase') return d > 25 ? say(`Follow the gold arrows. {run}: he is ${Math.round(d)} m away`) : say('Shoot him: {fire}');

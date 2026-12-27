@@ -77,7 +77,7 @@ export class Cinema {
   say(text, who) { $('#film .line').replaceChildren(...(who ? [el('small', who)] : []), text); }
   nextLine() {
     const s = this.shot, l = s.say[++this.line]; this.lineT = 0; this.talking = null;
-    if (l) { const text = this.fill(l[1]); this.say(text, this.label(l[0])); this.lineLen = 1.3 + text.length * 0.062; this.talking = l[0]; speechSynthesis?.cancel(); this.snd.as(l[0] === 'other' ? this.cast().me : this.who(l[0]), text); return; }
+    if (l) { const text = this.fill(l[1]); this.say(text, this.label(l[0])); this.lineLen = 1.3 + text.length * 0.062; this.talking = l[0]; speechSynthesis?.cancel(); for (const a of this.actors.values()) a.m.mouth?.stop(); this.snd.as(l[0] === 'other' ? this.cast().me : this.who(l[0]), text, this.actors.get(l[0])?.m.mouth); return; }
     if (s.choose && !this.waiting && !s.done) {
       this.waiting = true; document.exitPointerLock?.(); const b = $('#film .pick'); b.hidden = false; b.replaceChildren(...s.choose.map(([label, id, who, reply]) => { const x = el('button', this.fill(label)); x.type = 'button'; x.onclick = () => { b.hidden = true; this.waiting = false; this.pick.last = id; if (id === 'love' || id === 'pip') this.pick.save = id; this.onpick?.(id); if (reply) { this.shot = { ...s, say: [...s.say, [who, reply]], done: true }; this.line--; this.nextLine(); } else this.cut(); }; return x; })); b.firstChild.focus(); return;
     }
@@ -89,7 +89,7 @@ export class Cinema {
     const p = a.pose; if (!a.person) { if ((p === 'swing' || p === 'cheer') && a.m.act > 2.4) a.m.act = 0; a.m.update(dt, t, 0); return; }
     const arms = p === 'sit' ? SEATED : ['mourn', 'hold', 'fly', 'run'].includes(p) ? null : ARMS[p] || null, hero = !!HEROES[a.m.hero];
     a.m.update(dt, t, { anim: MOVE[p] ?? 0, pitch: 0, speed: p === 'run' ? 14 : p === 'fly' ? 6 : 0, arms }); a.m.gun.visible = hero && p === 'aim'; a.m.blade.visible = hero && p === 'sword';
-    const talk = this.talking === a.id && this.lineT < this.lineLen - 0.7; const mood = talk && Math.sin(t * 17) > 0.1 ? 'shock' : a.mood; if (mood !== a.face) { a.face = mood; a.m.setMood(mood); }
+    if (a.mood !== a.face) { a.face = a.mood; a.m.setMood(a.mood); }
   }
 
   // Runs every frame while a film is on. Only the film moves.

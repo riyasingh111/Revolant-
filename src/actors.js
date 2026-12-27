@@ -1,3 +1,4 @@
+import { Mouth } from './lips.js';
 import * as THREE from 'three';
 import { HEROES, CREWS } from './shared.js';
 import { rig } from './rig.js';
@@ -142,7 +143,7 @@ export class Hero {
     if (id === 'manyfold') { this.forms = {}; for (const k of ['bear', 'heron', 'leviathan']) g.add(this.forms[k] = beast(k)); }
     this.tip = grp(this.blade, 0, 0, -1.2);
     this.rig = rig(id, g, this.hips, { TOON, apart: this.cape ? [this.cape] : [], keep: [this.halo, this.flame, ...(this.ribbons || [])].filter(Boolean) });
-    this.flesh = wear(this, id); { const d = this.rig.detail; this.rig.detail = m => { d(m); this.fleshDetail(m); }; } this.rig.skins.push(...this.flesh); this.mood = [0, 0, 0, 0]; this.moodTo = [0, 0, 0, 0]; this.blinkT = 1 + Math.random() * 4; this.setMood('flat');
+    this.flesh = wear(this, id); { const d = this.rig.detail; this.rig.detail = m => { d(m); this.fleshDetail(m); }; } this.rig.skins.push(...this.flesh); this.mouth = new Mouth(); this.mood = [0, 0, 0, 0]; this.moodTo = [0, 0, 0, 0]; this.blinkT = 1 + Math.random() * 4; this.setMood('flat');
 
     this.shield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 2), new THREE.MeshBasicMaterial({ color: h.color, transparent: true, opacity: 0.16, wireframe: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     this.shield.position.y = 1; this.shield.visible = false; g.add(this.shield);
@@ -166,7 +167,7 @@ export class Hero {
   }
 
   setMood(k) { // happy, angry, sad, shock, flat
-    this.moodTo = { happy: [1, 0.25, 0, 0.12], angry: [-0.45, -0.9, -0.75, 0.1], sad: [-0.75, 0.2, 0.95, 0.05], shock: [-0.1, 1.1, 0.2, 0.95], flat: [0.05, 0, 0, 0] }[k] || [0, 0, 0, 0];
+    this.moodTo = { happy: [1, 0.25, 0, 0.02], angry: [-0.45, -0.9, -0.75, 0.03], sad: [-0.75, 0.2, 0.95, 0.02], shock: [-0.1, 1.1, 0.2, 0.95], flat: [0.05, 0, 0, 0] }[k] || [0, 0, 0, 0];
   }
   fold(kind, sec) { if (this.forms) { for (const f of Object.values(this.forms)) f.visible = false; this.form = { f: this.forms[kind], kind, t: 0, sec }; } }
   updateForm(t, dt) {
@@ -186,7 +187,7 @@ export class Hero {
   bun(id, x, y, z, r) { const g = hairKnot(id, r); if (g) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }); m.userData.hair = m.userData.rim = true; const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; this.head.add(o); } }
   // Small living movements: expressions ease in, eyes blink and wander.
   live(dt, t) {
-    const k = 1 - Math.exp(-9 * dt), u = this.face; for (let i = 0; i < 4; i++) this.mood[i] += (this.moodTo[i] - this.mood[i]) * k; const talk = this.talk > 0 ? (this.talk -= dt, 0.35 + 0.45 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3))) : 0; u.uMood.value.set(this.mood[0], this.mood[1], this.mood[2], Math.max(this.mood[3], talk));
+    const k = 1 - Math.exp(-9 * dt), u = this.face; for (let i = 0; i < 4; i++) this.mood[i] += (this.moodTo[i] - this.mood[i]) * k; const M = this.mouth.step(dt); this.hush = (this.hush || 0) + ((M.on ? 1 : 0) - (this.hush || 0)) * k; u.uMood.value.set(this.mood[0] * (1 - 0.35 * this.hush), this.mood[1] + M.up * 0.35, this.mood[2], this.mood[3] * (1 - this.hush) + M.o * 0.74); u.uSay.value.set(M.w * 0.9, Math.max(M.p, 0.7 * (1 - Math.min(1, u.uMood.value.w * 5)))); // lips meet at rest
     this.blinkT -= dt; if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 4; u.uBlink.value = this.blinkT < 0.16 ? Math.sin(this.blinkT / 0.16 * Math.PI) : 0;
     if ((this.lookT = (this.lookT || 0) - dt) < 0) { this.lookT = 0.6 + Math.random() * 2.2; this.gaze = [(Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.3]; } for (const e of this.eyes) { e.rotation.x += (this.gaze[0] - e.rotation.x) * Math.min(1, dt * 22); e.rotation.y += (this.gaze[1] - e.rotation.y) * Math.min(1, dt * 22); }
   }

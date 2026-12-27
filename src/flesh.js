@@ -114,7 +114,7 @@ export function hair(id) {
 const SKIN = { registrar: '#a99ac4', wren: '#d6a283', idris: '#5a3725', mika: '#a86d49', nan: '#a97757', pip: '#a97757', galewright: '#c08f72', manyfold: '#d8a88b', tidewire: '#7d4e35', cinderjack: '#452b1e', lumoth: '#965f41', basalt: '#6f675e', vex: '#cfa283' };
 const LIPS = { basalt: '#4a4642', registrar: '#6d5a86' }, MEN = { cinderjack: 0.4, idris: 0.8, vex: 0.4, manyfold: 0.12 };
 const VERT_HEAD = `
-varying vec3 vB,vBn;varying float vAo;varying vec2 vSpot,vZone;attribute float ao;attribute vec4 ref,zone;attribute vec2 spot;uniform vec4 uMood;uniform float uBlink,uEye;`;
+varying vec3 vB,vBn;varying float vAo;varying vec2 vSpot,vZone;attribute float ao;attribute vec4 ref,zone;attribute vec2 spot;uniform vec4 uMood;uniform vec2 uSay;uniform float uBlink,uEye;`;
 // Expressions are pushes on the face: smile or frown, brows up or down, brows tilted, mouth open.
 // They are aimed with ref, the point's place on the face all heads were shaped from, so they fit every shape.
 const MOVE = `vec3 rp=ref.xyz*${SPAN};vB=rp;vBn=normal;vAo=ao;vSpot=spot;vZone=zone.xy;{float ax=abs(rp.x),sg=sign(rp.x),front=smoothstep(-.03,-.07,rp.z);
@@ -122,6 +122,7 @@ const MOVE = `vec3 rp=ref.xyz*${SPAN};vB=rp;vBn=normal;vAo=ao;vSpot=spot;vZone=z
  float ck=exp(-pow((ax-.036)/.016,2.)-pow((rp.y+.026)/.016,2.))*front;transformed.y+=max(0.,uMood.x)*.0032*ck;transformed.z-=max(0.,uMood.x)*.0024*ck;
  float b=exp(-pow((rp.y-.031)/.0115,2.))*smoothstep(.066,.05,ax)*front;transformed.y+=(uMood.y*.0058+uMood.z*.0062*(1.-ax/.034))*b;transformed.z-=max(0.,-uMood.y)*.001*b;
  float bd=mix(.0003,.022,smoothstep(.0205,.036,ax)),jy=-.0576+.0008*smoothstep(.012,.022,ax);float low=smoothstep(jy+bd,jy-bd,rp.y)*smoothstep(.03,-.05,rp.z)*smoothstep(-.17,-.11,rp.y);transformed.y-=uMood.w*.0115*low*mix(.62,1.,smoothstep(.032,.008,ax));transformed.z+=uMood.w*.004*low;
+ {float rd=max(0.,-uSay.x),wd=max(0.,uSay.x),lp=exp(-pow(ax/.027,4.)-pow((rp.y+.0572)/.0135,2.))*front;transformed.x+=sg*wd*.0034*c-rp.x*rd*.34*lp;transformed.z-=rd*.0058*lp;transformed.y-=(rp.y+.0572)*uSay.y*.42*lp;transformed.z+=uSay.y*.0016*lp;}
  float ex=(ax-.0319)/.0118,co=clamp(1.-ex*ex,0.,1.),up=.009+.0049*co;float lid=smoothstep(.0215,.0145,rp.y)*step(.0092,rp.y)*step(rp.z,-.076)*smoothstep(0.,.2,co);
  if(lid>0.){transformed.y-=max(uBlink,.1-.1*max(0.,uMood.y))*lid*.0088*co*uEye;vec3 e=vec3(sg*${EYE.x},${EYE.y},${EYE.z}),d=transformed-e;float r=${EYE.r}*uEye+.0007,l=length(d);if(l<r)transformed=e+d*r/l;}}`;
 const FACE = `
@@ -134,11 +135,11 @@ const FACE = `
  float eu=(ax-.0319)/.0118,ec=1.-eu*eu,lu=vB.y-(.009+.0049*ec),ll=vB.y-(.009-.0025*ec);float rim=step(abs(eu),1.06)*step(vB.z,-.08);float lash=max(smoothstep(.0017,.0004,abs(lu)),.4*smoothstep(.0009,.0002,abs(ll)))*rim;sk=mix(sk,vec3(.03,.018,.015),lash*.88*(1.-uStone));
  float beard=uBeard*smoothstep(-.03,-.052,vB.y+.25*max(0.,.05-ax)*step(-.05,vB.y))*smoothstep(-.135,-.105,vB.y)*smoothstep(.05,.02,vB.z);beard=max(beard,uBeard*fz*smoothstep(.0045,.001,abs(vB.y+.0425-ax*.1))*step(ax,.027));beard*=1.-lip;sk=mix(sk,uHair*.6,beard*(.3+.5*smoothstep(.35,.75,n3(vB*1100.))));
  float hl=vB.y-max(vB.z<-.056?.0735-ax*ax*5.5:(vB.z<.008?.0735-ax*ax*5.5-(vB.z+.056)/.064*.046:(vB.z<.03?.023-ax*.12-(vB.z-.008)/.022*.05:-.035)),(vB.z<.036&&ax>.07&&vB.z>-.012)?.03:-9.);float sc=smoothstep(-.007,.009,hl+(n3(vB*420.)-.5)*.014)*uScalp;sk=mix(sk,uHair*.5,sc*.9);
- sk=mix(sk,vec3(.09,.018,.016),vZone.y);
+ sk=mix(sk,vec3(.17,.045,.04),smoothstep(.15,.85,vZone.y));
  diffuseColor.rgb=sk*mix(.42,1.,vAo);float wet=max(lip*.7,vZone.y);`;
 function headMaterial(id) {
   const m = new THREE.MeshPhysicalMaterial({ color: SKIN[id], roughness: 0.52, metalness: 0, specularIntensity: 0.55 }), hairC = new THREE.Color(HAIR[id]?.c || '#1a1412'), stone = id === 'basalt', skin = new THREE.Color(SKIN[id]), scan = SCAN[id], mean = MEAN[scan], face = skins.get(scan), own = id === 'registrar' ? 0.8 : 1; // own: how far the scan is brought to this person's tone
-  m.userData.u = { uFace: { value: face || bare }, uTone: { value: face ? new THREE.Vector3(...['r', 'g', 'b'].map((k, i) => (skin[k] / mean[i]) ** own)) : new THREE.Vector3(skin.r, skin.g, skin.b) }, uMan: { value: MEN[id] ? 1 : 0 }, uLipK: { value: LIPS[id] || !face ? 0.6 : 0.18 }, uToon: TOON, uRelief: RELIEF, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uBlink: { value: 0 }, uEye: { value: eyeSize(id) }, uLip: { value: LIPS[id] ? new THREE.Color(LIPS[id]) : skin.clone().multiply(new THREE.Color(0.92, 0.5, 0.48)) }, uHair: { value: hairC }, uBeard: { value: MEN[id] || 0 }, uScalp: { value: HAIR[id] ? 1 : 0 }, uBrow: { value: stone ? 0 : 1 }, uStone: { value: stone ? 1 : 0 } };
+  m.userData.u = { uFace: { value: face || bare }, uTone: { value: face ? new THREE.Vector3(...['r', 'g', 'b'].map((k, i) => (skin[k] / mean[i]) ** own)) : new THREE.Vector3(skin.r, skin.g, skin.b) }, uMan: { value: MEN[id] ? 1 : 0 }, uLipK: { value: LIPS[id] || !face ? 0.6 : 0.18 }, uToon: TOON, uRelief: RELIEF, uMood: { value: new THREE.Vector4(0, 0, 0, 0) }, uSay: { value: new THREE.Vector2() }, uBlink: { value: 0 }, uEye: { value: eyeSize(id) }, uLip: { value: LIPS[id] ? new THREE.Color(LIPS[id]) : skin.clone().multiply(new THREE.Color(0.92, 0.5, 0.48)) }, uHair: { value: hairC }, uBeard: { value: MEN[id] || 0 }, uScalp: { value: HAIR[id] ? 1 : 0 }, uBrow: { value: stone ? 0 : 1 }, uStone: { value: stone ? 1 : 0 } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, m.userData.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + VERT_HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + MOVE);

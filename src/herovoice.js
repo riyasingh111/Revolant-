@@ -30,12 +30,15 @@ export async function heroVoice(stream, hero) {
 }
 
 // Record a few seconds and play them back, so players can hear their hero before anyone else does.
-export async function booth(hero, status) {
+export async function booth(hero, status, level = () => {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Voice needs localhost or an https address.');
-  const raw = await navigator.mediaDevices.getUserMedia({ audio: MIC }); let v;
+  const raw = await navigator.mediaDevices.getUserMedia({ audio: MIC }); let v, tick, peak = 0;
   try {
-    v = await heroVoice(raw, hero); const rec = new MediaRecorder(v.stream), bits = []; rec.ondataavailable = e => bits.push(e.data); const stopped = new Promise(r => { rec.onstop = r; });
-    rec.start(); for (let i = 4; i > 0; i--) { status('Say something heroic... ' + i); await new Promise(r => setTimeout(r, 1000)); } rec.stop(); await stopped;
-    const blob = new Blob(bits, { type: rec.mimeType }), url = URL.createObjectURL(blob), a = new Audio(url); status('Playing it back'); await a.play(); await new Promise(r => { a.onended = r; setTimeout(r, 6000); }); URL.revokeObjectURL(url); return blob.size;
-  } finally { v?.stop(); raw.getTracks().forEach(t => t.stop()); }
+    v = await heroVoice(raw, hero); const ear = ctx.createAnalyser(), src = ctx.createMediaStreamSource(raw), buf = new Uint8Array(512); ear.fftSize = 512; src.connect(ear);
+    tick = setInterval(() => { ear.getByteTimeDomainData(buf); let m = 0; for (const b of buf) m = Math.max(m, Math.abs(b - 128) / 128); peak = Math.max(peak, m); level(Math.min(1, m * 2.4)); }, 50);
+    const rec = new MediaRecorder(v.stream), bits = []; rec.ondataavailable = e => bits.push(e.data); const stopped = new Promise(r => { rec.onstop = r; });
+    rec.start(); for (let i = 4; i > 0; i--) { status('Say something heroic... ' + i); await new Promise(r => setTimeout(r, 1000)); } rec.stop(); await stopped; clearInterval(tick); level(0); src.disconnect(); if (peak < 0.025) throw Object.assign(new Error('silent'), { name: 'Silent' });
+    const blob = new Blob(bits, { type: rec.mimeType }); status('Playing it back');
+    const heard = await ctx.decodeAudioData(await blob.arrayBuffer()), a = ctx.createBufferSource(); a.buffer = heard; a.connect(ctx.destination); await new Promise(r => { a.onended = r; setTimeout(r, 7000); a.start(); }); return blob.size;
+  } finally { clearInterval(tick); level(0); v?.stop(); raw.getTracks().forEach(t => t.stop()); }
 }

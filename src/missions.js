@@ -24,7 +24,7 @@ export const MISSIONS = [
   { n: 'The floor is lava', k: 'roofs', lava: true, loose: true, need: 7, par: 60, limit: 130, goal: 'Collect 7 stars without touching the street', how: ['The street burns. Roofs and walls are safe.', 'Fell down? Walk into the nearest wall and {climb}.'] },
   { n: 'Getaway', k: 'gates', need: 8, par: 50, limit: 100, goal: 'Drive through 8 gates', how: ['The street has cooled down. {car} at your car to get in.', 'Gates only count from the driver\'s seat.'] },
   { n: 'Two for one', k: 'fight', foes: [{ splitter: 4 }, { splitter: 5, lancer: 2 }, { splitter: 7 }], par: 80, goal: 'Clear them, and what comes out', how: ['Beat one and two small ones jump out.', 'Save your power for the small ones.'] },
-  { n: 'Head nurse', k: 'boss', hp: 0.95, adds: ['nurse'], par: 85, goal: 'Beat the Warden and his nurses', how: ['The green ones heal him.', 'Nurses first. Always.'] },
+  { n: 'Head nurse', k: 'boss', hp: 1.7, adds: ['nurse', 'husk', 'nurse'], par: 85, goal: 'Beat the Warden and his nurses', how: ['The green ones heal him.', 'Nurses first. Always.'] },
 
   { n: 'Moon hop', k: 'sky', loose: true, need: 10, par: 70, limit: 150, mod: { g: 0.36 }, goal: 'Catch 10 stars in the sky', how: ['You weigh almost nothing here.', '{jump} twice, and {swing} to go higher.'] },
   { n: 'Look up', k: 'snipers', need: 5, par: 90, limit: 200, goal: 'Take out 5 snipers', how: ['They sit on the roofs. The red line means move.', 'Climb, or shoot them from the street.'] },
@@ -77,7 +77,7 @@ export class Quest {
     for (const m of r.mobs.values()) r.all({ t: 'mdie', id: m.id, k: m.kind, by: 0, p: [r2(m.x), r2(m.y), r2(m.z)] }); r.mobs.clear(); r.delayed = []; r.fields = []; r.rift = null; r.phase = 'calm'; r.timer = 99; r.wave = Math.floor(this.n * 0.6); r.quick = M.mod.foe || 1; r.soft = (M.mod.soft || 1) * (0.85 + this.n * 0.035); this.lives = 2 + Math.max(1, r.players.size);
     const at = this.home; this.need = M.need || 1;
     if (M.k === 'roofs') { this.pts = this.roofs(at, this.need + (M.lava ? 1 : 0), M.lava ? 42 : 17); if (M.lava) { const s = this.pts.shift(); Object.assign(at, { x: s.x, y: s.y, z: s.z }); } }
-    if (M.k === 'sky') { let s = at; for (let i = 0; i < this.need; i++) { s = r.life.spot(s, 26, 50); this.pts.push({ x: s.x, y: r2(9 + Math.random() * 20), z: s.z }); } }
+    if (M.k === 'sky') { let s = at; for (let i = 0; i < this.need; i++) { s = r.life.spot(s, 26, 50); this.pts.push({ x: s.x, y: r2(Math.min(16, 7 + i * 0.8 + Math.random() * 2)), z: s.z }); } }
     if (M.k === 'gates') { let s = at; for (let i = 0; i < this.need; i++) { s = r.life.spot(s, 42, 66); this.pts.push({ x: s.x, y: 0, z: s.z }); } }
     if (M.k === 'bombs') for (let i = 0; i < 4; i++) { let s; for (let j = 0; j < 14; j++) { s = r.life.spot(at, 30, 95); if (this.pts.every(q => flat(q, s) > 34)) break; } this.pts.push({ x: s.x, y: 0, z: s.z, w: 0 }); }
     if (M.k === 'guard') { const s = r.life.spot(at, 14, 26); this.pts = [{ x: s.x, y: 0, z: s.z }]; this.lamp = { lamp: true, x: s.x, y: 0, z: s.z, hp: 100, next: 0, id: 0 }; }
@@ -111,7 +111,7 @@ export class Quest {
     if (this.s !== 'play') return;
     if (M.k === 'lesson') this.lesson(live);
     else if (['roofs', 'sky', 'gates'].includes(M.k)) {
-      this.pts.forEach((s, i) => { if (s.done || (!M.loose && i !== this.got)) return; const by = live.find(p => (M.k === 'gates' ? r.cars[p.car]?.driver === p.id && flat(p, s) < 9 : M.k === 'sky' ? Math.hypot(p.x - s.x, p.y + 1 - s.y, p.z - s.z) < 4.6 : flat(p, s) < 5.5 && p.y > s.y - 1.2)); if (by) this.score(s, by); });
+      this.pts.forEach((s, i) => { if (s.done || (!M.loose && i !== this.got)) return; const by = live.find(p => (M.k === 'gates' ? r.cars[p.car]?.driver === p.id && flat(p, s) < 9 : M.k === 'sky' ? Math.hypot(p.x - s.x, p.y + 1 - s.y, p.z - s.z) < 5 : flat(p, s) < 5.5 && p.y > s.y - 1.2)); if (by) this.score(s, by); });
       if (this.got >= this.need) this.end(true);
     } else if (M.k === 'bombs') { this.keep(dt, 3, 3.4); for (const s of this.pts) { if (s.done) continue; const by = live.find(p => flat(p, s) < 4 && p.y < 4); s.w = by ? s.w + dt / 2.4 : Math.max(0, s.w - dt / 5); if (s.w >= 1) this.score(s, by); } if (this.got >= this.need) this.end(true); }
     else if (M.k === 'fight') { this.drip(dt); if (!this.queue.length && !r.foes()) { this.got = Math.max(0, ++this.wave); if (this.wave >= M.foes.length) return this.end(true); const k = 1 + 0.4 * (r.players.size - 1); this.queue = Object.entries(M.foes[this.wave]).flatMap(([kind, n]) => Array(Math.round(n * k)).fill(kind)).sort(() => Math.random() - 0.5); this.feed = this.wave ? 1.6 : 0; if (this.wave) r.all({ t: 'quest', s: 'wave', i: this.wave + 1, of: M.foes.length }); } }
@@ -123,7 +123,7 @@ export class Quest {
   // What stands on the street when the clock starts.
   open() {
     const r = this.r, M = this.M;
-    if (M.k === 'chase') for (let i = 0; i < this.need; i++) this.put('husk', this.near(20, 40), { run: true, hp: 130 + 50 * r.players.size, max: 130 + 50 * r.players.size });
+    if (M.k === 'chase') for (let i = 0; i < this.need; i++) this.put('husk', this.near(34, 52), { run: true, hp: 260 + 60 * r.players.size, max: 260 + 60 * r.players.size });
     if (M.k === 'boss') { const m = this.put('warden', this.near(30, 44)); m.hp = m.max = Math.round(m.hp * M.hp); this.boss = m.id; this.feed = 5; }
     if (M.k === 'duel') { const p = r.alive()[0] || [...r.players.values()][0], hero = M.hero && M.hero !== p?.hero ? M.hero : M.hero ? 'cinderjack' : p?.hero || 'vex', m = this.put('rival', this.near(20, 30), { hero, alias: M.hero ? HEROES[hero].name : 'yourself', ult: 9, rush: 3, turn: 1 }); m.hp = m.max = 300 + 10 * this.n + 160 * (r.players.size - 1); this.boss = m.id; }
     if (M.k === 'snipers') for (const s of this.roofs(this.home, this.need, 20)) { const m = this.put('eye', s, { cd: 2 + Math.random() * 3 }); Object.assign(m, { x: s.x, y: s.y, z: s.z }); }

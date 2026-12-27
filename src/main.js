@@ -26,7 +26,9 @@ import { icon } from './icons.js';
 import { pad, thumbs, fullscreen } from './touch.js';
 import { Sound } from './audio.js';
 import { Voice } from './voice.js';
+import { UPSCALE } from './upscale.js';
 import { BodyCam } from './camera.js';
+import { Coach, why, allowed, blockedCard } from './coach.js';
 import { FoeShip } from './ships.js';
 import { Space, SHIPKIT } from './space.js';
 import { Arcade } from './arcade.js';
@@ -37,6 +39,7 @@ import { rule } from './duel.js';
 import { EVENTS } from './missions.js';
 import { QuestPlay, climb } from './quest.js';
 import { Guide } from './guide.js';
+import { onRoad } from './route.js';
 import { Rank } from './rank.js';
 
 const $ = s => document.querySelector(s);
@@ -74,18 +77,23 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.42, 0.55, 1.0);
 composer.addPass(scenePass); composer.addPass(ink); composer.addPass(bloom); { const size = bloom.setSize.bind(bloom); bloom.setSize = (w, h) => size(w / 2, h / 2); } let air = null; // the realistic pass joins once the city exists
 // Tone mapping and the final grade in one step: contrast, vignette, and colour that drains away in grief or near death.
 const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, keep: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 }, sharp: { value: 0 }, src: { value: new THREE.Vector2() } }); {
-  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,keep,hurt,real,seed,sharp;uniform vec2 src;vec4 tx(vec2 p){vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
+  const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,keep,hurt,real,seed,sharp;uniform vec2 src;' + UPSCALE + 'vec4 tx(vec2 p){if(sharp>.5)return vec4(enlarge(p),1.);vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
   grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.5,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.1,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
 let guide = null, quest = null, rank = null, town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
-// Automatic quality on phones: [scene pixels per screen point, contact shadows and wet reflections]. The best level that ran well is remembered.
-const LEVELS = [[2, 1], [1.75, 1], [1.5, 1], [1.5, 0], [1.25, 0], [1.05, 0]]; let level = clamp(Math.round(+store.get('level', 2)) || 0, 0, LEVELS.length - 1), best = 0;
+// Automatic quality on phones: [scene pixels per screen point, light: 1 all of it, .6 lighter reflections and no sun shafts, 0 none, finished pixels per screen point].
+// The best level that ran well is remembered. Effects go before sharpness does.
+const LEVELS = [[2.25, 1, 3], [2, 1, 2.5], [1.75, 1, 2.5], [1.75, 0.6, 2.5], [1.5, 0.6, 2], [1.5, 0, 2], [1.3, 0, 2]];
+// A first guess from the name of the graphics chip, so a good phone starts with a good picture.
+const chip = (() => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return ''; } })();
+const guess = /Apple|Adreno.*[78]\d\d|Mali-G(7[178]|[67]1\d|720|925)|Immortalis|Xclipse/i.test(chip) ? 1 : /Adreno.*[345]\d\d|Mali-(T|G5|G31)|PowerVR/i.test(chip) ? 3 : 2;
+let level = clamp(Math.round(+store.get('quality', guess)) || 0, 0, LEVELS.length - 1), best = 0;
 function resize() {
-  const w = innerWidth || 1, h = innerHeight || 1, base = Math.min(devicePixelRatio || 1, gfx === 'high' || small ? 2 : 1.25), lv = LEVELS[level];
-  const pr = small ? (gfx === 'low' ? 1 : gfx === 'high' ? base : Math.min(base, lv[0])) : gfx === 'low' ? 0.7 : gfx === 'high' ? base : base * scale, out = small ? Math.max(pr, base) : pr; // the finished picture is enlarged and sharpened to the screen's own pixels
-  grade.uniforms.sharp.value = small ? 0.2 : 0; grade.uniforms.src.value.set(1 / (w * pr), 1 / (h * pr)); renderer.setPixelRatio(out); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
-  ink.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); ink.uniforms.w.value = Math.max(1, pr * 1.15); const inked = look === 'comic' || drawn, out_ = !!space?.on; ink.uniforms.on.value = TOON.value = inked ? 1 : 0; ink.enabled = inked || !air || out_; grade.uniforms.real.value = inked ? 0 : 1; document.body.classList.toggle('real', !inked); if (air) { air.enabled = !inked && !out_; air.uniforms.rich.value = gfx === 'low' || (small && gfx === 'auto' && !lv[1]) ? 0 : 1; air.size(Math.floor(w * pr), Math.floor(h * pr)); } bloom.enabled = gfx !== 'low'; camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = innerWidth || 1, h = innerHeight || 1, base = Math.min(devicePixelRatio || 1, small ? 3 : gfx === 'high' ? 2 : 1.25), lv = LEVELS[level];
+  const pr = small ? Math.min(base, gfx === 'low' ? 1.2 : gfx === 'high' ? 2.25 : lv[0]) : gfx === 'low' ? 0.7 : gfx === 'high' ? base : base * scale, out = Math.max(pr, small ? Math.min(base, gfx === 'auto' ? lv[2] : gfx === 'high' ? 3 : 2) : gfx === 'low' ? Math.min(base, 1) : base); // the finished picture is enlarged and sharpened to the screen's own pixels
+  grade.uniforms.sharp.value = out > pr * 1.04 ? 1 : small ? 0.12 : 0; grade.uniforms.src.value.set(1 / (w * pr), 1 / (h * pr)); renderer.setPixelRatio(out); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h);
+  ink.uniforms.px.value.set(1 / (w * pr), 1 / (h * pr)); ink.uniforms.w.value = Math.max(1, pr * 1.15); const inked = look === 'comic' || drawn, out_ = !!space?.on; ink.uniforms.on.value = TOON.value = inked ? 1 : 0; ink.enabled = inked || !air || out_; grade.uniforms.real.value = inked ? 0 : 1; document.body.classList.toggle('real', !inked); if (air) { air.enabled = !inked && !out_; air.uniforms.rich.value = gfx === 'low' ? 0 : small && gfx === 'auto' ? lv[1] : 1; air.size(Math.floor(w * pr), Math.floor(h * pr)); } bloom.enabled = gfx !== 'low'; camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
 
@@ -93,6 +101,7 @@ const city = indexCity(makeCity()), world = buildWorld(scene, renderer, city), f
 air = airPass(camera, sceneRT, world.shared, scene.fog, world.sun); composer.insertPass(air, 2); resize();
 world.thunder = () => snd.play('thunder'); if (small) { world.sun.shadow.mapSize.set(1536, 1536); world.reach = 34; }
 const fill = small ? new THREE.PointLight('#ffe6cc', 0, 9, 1.6) : null; if (fill) scene.add(fill); // on a small screen your hero needs to stand out from the street
+snd.face = who => { if (!S.playing || S.film) return null; if (who === pick && !S.dead) return me.model?.mouth; for (const p of people.values()) if (p.hero === who && p.model) return p.model.mouth; if (pair?.on && pair.who === who) return pair.m?.mouth; for (const m of mobs.values()) if (m.m?.hero === who) return m.m.mouth; return town?.mouth?.(who) || null; };
 snd.vol = +store.get('vol', 0.8); snd.voiceOn = store.get('narr', '1') === '1';
 
 // ---------- State ----------
@@ -132,8 +141,8 @@ function pauseSolo() { if (S.playing && S.room.kind === 'solo') send({ t: 'pause
 // Plays a filmed scene in the city. Solo play waits for it.
 async function film(shots, o) { if (S.film || S.comic) return false; S.film = true; me.line = null; keys.clear(); mouse.fire = false; pauseSolo(); document.exitPointerLock?.(); for (const m of mobs.values()) m.root.visible = false; if (ally) ally.m.root.visible = false; const ok = await cinema.play(shots, o); S.film = false; for (const m of mobs.values()) m.root.visible = true; if (ally) ally.m.root.visible = true; pauseSolo(); lock(); return ok; }
 function gag(k, chance = 1) {
-  if (!S.playing || S.game || S.room.kind !== 'solo' || S.gagT > 0 || S.comic || S.menu || S.phone || S.chat || story.phase || !$('#jokes').checked || Math.random() > chance) return;
-  S.gagT = 45; const g = tell('gag.' + k, GAGS[k]); setTimeout(() => S.playing && !story.phase && page(g, { last: 'Back to it' }), 450);
+  if (!S.playing || S.game || quest?.on || S.room.kind !== 'solo' || S.gagT > 0 || S.comic || S.menu || S.phone || S.chat || story.phase || !$('#jokes').checked || Math.random() > chance) return;
+  S.gagT = 45; const g = tell('gag.' + k, GAGS[k]); setTimeout(() => S.playing && !quest?.on && !story.phase && page(g, { last: 'Back to it' }), 450);
 }
 // Speech bubbles over heads
 const bubbles = [];
@@ -366,6 +375,9 @@ function stepMe(dt) {
     me.vel.set(-Math.sin(me.yaw) * me.spd, 0, -Math.cos(me.yaw) * me.spd); me.pos.addScaledVector(me.vel, dt); me.pos.y = 0;
     const h = collide(city, me.pos, 1.7);
     if (h) { const into = Math.abs(Math.sin(me.yaw) * h.nx + Math.cos(me.yaw) * h.nz); if (Math.abs(me.spd) * into > 9) { gag('crash', 0.7); snd.play('boom', 0.5); fx.shake = 0.5; fx.burst(tmp.copy(me.pos).setY(0.8), '#ffcf8a', 24, 8, 0.2, 0.5); } me.spd *= 1 - into * 0.8; }
+    // Wedged between a wall and a parked car: back to the middle of the road.
+    me.jam = f && Math.abs(me.spd) < 2 && Math.hypot(me.pos.x - (me.jamX || 0), me.pos.z - (me.jamZ || 0)) < 2.5 ? (me.jam || 0) + dt : 0; if (!me.jam) { me.jamX = me.pos.x; me.jamZ = me.pos.z; }
+    if (me.jam > 1) { const w = guide.way?.pts, r = onRoad(me.pos, w?.at(-1)); me.jam = 0; me.spd = 0; me.pos.set(r.x, 0, r.z); me.yaw = me.cy = r.yaw; fx.ring(me.pos, 4, '#ffd66b', 0.6); snd.play('whoosh', 0.6); caption('Back on the road.', 1.6); }
     me.ram = (me.ram || 0) - dt;
     if (Math.abs(me.spd) > 9 && me.ram < 0) { const n = me.ult; area(me.pos, 2.6, Math.min(90, Math.abs(me.spd) * 2.4), () => [me.vel.x * 0.7, 7, me.vel.z * 0.7], 'ram'); if (me.ult !== n) { me.ram = 0.35; snd.play('hit'); fx.shake = 0.4; me.spd *= 0.86; } }
     if (c) { c.pos.copy(me.pos); c.yaw = me.yaw; }
@@ -421,6 +433,12 @@ function stepMe(dt) {
 }
 
 const fallen = () => !space?.on && [...people.values()].find(p => p.id !== id && p.pos && p.hp <= 0 && p.pos.distanceTo(me.pos) < 3.5 && (!S.room.versus || p.crew === S.crew));
+// Anybody standing between the lens and your hero steps out of the picture, so a crowd never hides you.
+function veil() {
+  const e = camera.position, ax = me.pos.x - e.x, az = me.pos.z - e.z, L = Math.hypot(ax, az) || 1, big_ = big() > 1; for (const m of mobs.values()) {
+    const x = m.pos.x - e.x, z = m.pos.z - e.z, k = (x * ax + z * az) / (L * L), side = Math.abs(x * az - z * ax) / L, hid = !big_ && m.kind !== 'warden' && Math.abs(m.pos.y - me.pos.y) < 2 && k > -0.4 && k < (m.veiled ? 0.86 : 0.74) && side < (m.veiled ? 1.5 : 1.15); if (hid) m.root.visible = false; else if (m.veiled) m.root.visible = true; m.veiled = hid;
+  }
+}
 function stepCamera(dt) {
   if (story.camera(camera, dt, t)) return;
   if (falls?.held) { // the catch: a slow turn around both of them
@@ -652,17 +670,20 @@ function crewUI() { document.querySelectorAll('.crews').forEach((box, n) => { if
 function shopping() { if (S.menu || S.comic || S.film || !town.enterShop()) return; S.menu = 'shop'; pauseSolo(); mouse.fire = false; keys.clear(); document.exitPointerLock?.(); }
 function menu(on) { $('#shop').hidden = true; if (!S.playing || S.menu === on || (on && (S.comic || S.film))) return; S.menu = on; pauseSolo(); $('#menu').hidden = !on; mouse.fire = false; keys.clear(); if (on) { document.exitPointerLock?.(); drawPeople(); } else lock(); if (!on && S.back) { const f = S.back; S.back = null; f(); } }
 function lock() { if (!touch && S.playing && !S.menu && !S.dead && !S.chat && !S.phone && !S.comic && !S.film) { const r = $('#view').requestPointerLock?.(); r?.catch?.(() => {}); } }
-async function toggleMic() { if (!voice || S.room.kind === 'solo') return; try { send({ t: 'me', mic: await voice.toggle() }); snd.play('ui'); } catch (e) { note(e.name === 'NotAllowedError' ? 'The browser blocked the microphone. Open the game in Chrome or Edge and choose Allow.' : e.name === 'NotFoundError' ? 'No microphone was found.' : e.message); } }
+async function toggleMic() { if (!voice || S.room.kind === 'solo') return; try { send({ t: 'me', mic: await voice.toggle() }); snd.play('ui'); } catch (e) { const w = why(e, 'microphone', await allowed('microphone')); note(w.blocked ? w.s + ' Allow it with the icon beside the web address, then reload.' : w.s); } }
 let camBusy = false;
 const camSay = s => { put($('#camsay'), s); if (S.playing) note(s); };
 const camLabel = () => { put($('#camtoggle'), bodycam.on ? 'Turn off body camera' : 'Turn on body camera'); put($('#camgo'), bodycam.on ? 'Turn off camera' : 'Turn on camera'); $('#cambtn').classList.toggle('on', bodycam.on); $('#cam').hidden = !bodycam.on; document.querySelector('.t6').classList.toggle('on', bodycam.on); };
 async function toggleCam() {
   if (camBusy) return; camBusy = true; 
   if (bodycam.on) { bodycam.stop(); put($('#camsay'), ''); }
-  else { put($('#camtoggle'), 'Starting camera...'); put($('#camgo'), 'Starting camera...'); put($('#camsay'), 'Say yes if the browser asks.'); try { await bodycam.start(); camSay('Stand back so your hips are in view. Your picture stays on this computer.'); } catch (e) { camSay(e.name === 'NotAllowedError' ? 'The browser blocked the camera. Open the game in Chrome or Edge and choose Allow.' : e.name === 'NotFoundError' ? 'No camera was found. You can keep playing with keyboard and mouse.' : e.message); } }
+  else { put($('#camtoggle'), 'Starting camera...'); put($('#camgo'), 'Starting camera...'); $('#camfix').replaceChildren(); put($('#camsay'), 'Choose Allow when the browser asks.'); try { await bodycam.start(); camSay('Getting body tracking ready. The first time takes a few seconds.'); } catch (e) { console.warn('camera', e); const w = why(e, 'camera', await allowed('camera')); camSay(w.s + (w.blocked && S.playing ? ' Allow it with the icon beside the web address, then reload.' : '')); if (w.blocked) $('#camfix').replaceChildren(blockedCard('Camera', touch)); } }
   camLabel(); camBusy = false;
 }
-bodycam.onfit = f => { me.model.setFit(f); send({ t: 'me', fit: f }); snd.play('chime'); camSay('Your hero now fits your build. Move and it moves with you.'); };
+bodycam.onready = () => camSay('Step back until your shoulders and hands are in view, then stand still.');
+bodycam.onmove = o => { if (S.playing) return; coach.see(o); for (const k of ['q', 'e', 'r', 'sword', 'jump']) bodycam.take(k); };
+const coach = new Coach({ box: $('#coach'), touch: () => touch, hero: () => ({ q: HEROES[pick].q.n, e: HEROES[pick].e.n, r: HEROES[pick].r.n }), win: k => { snd.play(['q', 'e'].includes(k) ? 'whoosh' : k === 'r' ? 'ult' : k === 'sword' ? 'slash' : k === 'fire' ? 'shot' : 'chime', 0.5); }, all: () => { snd.play('chime'); camSay('All eight moves done. You are ready.'); } });
+bodycam.onfit = f => { me.model.setFit(f); send({ t: 'me', fit: f }); snd.play('chime'); camSay(S.playing ? 'Ready. Push your right hand forward to shoot, your left to run, lean to turn.' : 'Ready. Your hero has your build now. Try the moves in the list.'); };
 bodycam.onfail = () => { camLabel(); camSay('Body tracking stopped. Keyboard and mouse still work.'); };
 function phone(on) { if ((on && S.game) || S.phone === on || S.film || (on && story.busy)) return; S.phone = on; pauseSolo(); $('#phone').hidden = !on; keys.clear(); mouse.fire = false; if (on) { document.exitPointerLock?.(); story.draw(); $('#phone-body button')?.focus(); } else lock(); }
 function openChat(crew) { S.chat = crew ? 'crew' : 'all'; const i = $('#say'); i.hidden = false; i.placeholder = crew ? 'Message your crew' : 'Message everyone'; keys.clear(); mouse.fire = false; i.focus(); }
@@ -694,8 +715,11 @@ $('#narr').checked = snd.voiceOn; $('#narr').onchange = e => { snd.voiceOn = e.t
 $('#look').value = look; $('#look').onchange = e => { look = e.target.value; store.set('look', look); resize(); };
 $('#jokes').checked = store.get('jokes', '1') === '1'; $('#jokes').onchange = e => store.set('jokes', e.target.checked ? '1' : '0');
 $('#pals').value = store.get('pals', 1.5); $('#pals').oninput = e => { store.set('pals', e.target.value); voice?.setLoud(+e.target.value); };
-$('#change').checked = store.get('herovoice', '0') === '1'; $('#change').onchange = e => { store.set('herovoice', e.target.checked ? '1' : '0'); voice?.setChange(e.target.checked).catch(() => note('The voice changer could not start.')); };
-document.querySelectorAll('.booth').forEach(b => { b.onclick = async () => { const was = b.textContent; b.disabled = true; try { await booth(pick, s => put(b, s)); } catch (e) { put(b, e.name === 'NotAllowedError' ? 'Allow the microphone first' : e.name === 'NotFoundError' ? 'No microphone found' : 'Could not record'); await new Promise(r => setTimeout(r, 2500)); } put(b, was); b.disabled = false; }; });
+$('#change2').checked = $('#change').checked = store.get('herovoice', '0') === '1'; $('#change2').onchange = $('#change').onchange = e => { $('#change').checked = $('#change2').checked = e.target.checked; store.set('herovoice', e.target.checked ? '1' : '0'); voice?.setChange(e.target.checked).catch(() => note('The voice changer could not start.')); };
+document.querySelectorAll('.booth').forEach(b => { b.onclick = async () => { const was = b.textContent; b.disabled = true; const home = !!b.closest('.t7'), M = $('#meter'), tell_ = s => { if (home) put($('#voicesay'), s); else note(s); }; $('#micfix').replaceChildren(); put(b, 'Choose Allow when asked'); if (home) tell_('Speak now. You hear it back in a moment.'); snd.start(); snd.duck(true);
+  try { await booth(pick, s => put(b, s), v => { M.hidden = !home; M.firstChild.style.transform = `scaleX(${v})`; }); tell_(`That was you as ${HEROES[pick].name}. With friends, press ${touch ? 'the microphone button' : 'T'} to talk.`); }
+  catch (e) { console.warn('voice', e); const w = why(e, 'microphone', await allowed('microphone')); tell_(w.s); if (w.blocked && home) $('#micfix').replaceChildren(blockedCard('Microphone', touch)); }
+  snd.duck(false); M.hidden = true; put(b, was); b.disabled = false; }; });
 $('#storygo').onclick = () => { store.set('hero', pick); const [a, b] = $('#chapter').value.split(':'); startRun(a === '2' ? 'two' : 'story', +b); }; $('#cupgo').onclick = () => startRun('cup', progress.cup); $('#origin').onclick = async () => { snd.start(); if (await film(INTRO(pick))) await page(ORIGINS[pick], { title: HEROES[pick].name + ': origin', last: 'Close' }); };
 function drawModes() {
   if (rank) { $('#chip').replaceChildren(rank.chip()); tab($('#lobby').dataset.tab || 'play'); }
@@ -746,7 +770,7 @@ const POSE = { // right upper, right fore, left upper, left fore
 };
 function showHero() {
   const h = HEROES[pick]; me.model?.dispose(); me.model = new Hero(pick); scene.add(me.model.root); if (bodycam.g.fit) me.model.setFit(bodycam.g.fit);
-  document.documentElement.style.setProperty('--hero', h.color); const dl = el('dl'); for (const k of ['q', 'e', 'r']) dl.append(icon(KIT[pick][k]), el('dd', h[k].n), el('dd', h[k].d)); const w = TALES[pick], tale = el('div', undefined, 'tale'); for (const [a, b] of [['From', w.world + ', ' + w.where], ['Vision', w.vision], ['Mission', w.mission]]) { const q = el('p'); q.append(el('b', a), ' ' + b); tale.append(q); } $('#dossier').replaceChildren(el('small', `${h.real}, ${h.role}`), el('p', h.bio), tale, dl); $('#heroname').textContent = h.name;
+  document.documentElement.style.setProperty('--hero', h.color); const dl = el('dl'); for (const k of ['q', 'e', 'r']) dl.append(icon(KIT[pick][k]), el('dd', h[k].n), el('dd', h[k].d)); const w = TALES[pick], tale = el('div', undefined, 'tale'); for (const [a, b] of [['From', w.world + ', ' + w.where], ['Vision', w.vision], ['Mission', w.mission]]) { const q = el('p'); q.append(el('b', a), ' ' + b); tale.append(q); } $('#dossier').replaceChildren(el('small', `${h.real}, ${h.role}`), el('p', h.bio), tale, dl); $('#heroname').textContent = h.name; coach.draw();
   const row = $('#roster-pick'), seen = row.scrollLeft; row.replaceChildren(...Object.entries(HEROES).map(([k, v]) => { const b = el('button'); b.type = 'button'; b.style.setProperty('--c', v.color); b.setAttribute('aria-pressed', k === pick); b.setAttribute('aria-label', `${v.name}, ${v.role}, ${v.hp} health`); const im = el('img'); im.alt = ''; im.src = faces[k]; b.append(im, el('b', v.name)); b.onclick = () => { pick = k; showHero(); $('#roster-pick [aria-pressed=true]').focus({ preventScroll: touch }); if (touch) $('#roster-pick [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest' }); fx.ring(stage, 2.4, v.color, 0.6); fx.burst(tmp.copy(stage).setY(stage.y + 1), v.color, 40, 4, 0.25, 0.8); }; return b; })); { const s = row.querySelector('[aria-pressed=true]'); row.scrollLeft = seen || (s ? s.offsetLeft + s.offsetWidth / 2 - row.clientWidth / 2 : 0); }
 }
 // The menu scene stands on a real street corner of the city.
@@ -793,13 +817,13 @@ function welcome(m) {
 
 // ---------- Loop ----------
 let last = performance.now(), sendT = 0, flow = 1;
-// Phones aim for a steady 35 to 60 frames. A lower level is kept only if it really made the game faster:
+// Phones aim for a steady 31 to 60 frames. A lower level is kept only if it really made the game faster:
 // when the phone's processor is the slow part, a blurrier picture would gain nothing.
 let pace = 0, trial = null;
 function tune(raw) {
-  pace = pace ? pace + (raw - pace) * Math.min(1, raw * 2) : raw; const go = n => { level = n; slowT = 0; store.set('level', n); resize(); };
+  pace = pace ? pace + (raw - pace) * Math.min(1, raw * 2) : raw; const go = n => { level = n; slowT = 0; store.set('quality', n); resize(); };
   if (trial) { if ((trial.t += raw) < 3) return; const gained = pace < trial.was * 0.93; if (gained) best = level; else { best = trial.from; go(trial.from); } S.tuned = !gained; trial = null; return; }
-  slowT += ((raw > 0.029 ? 1 : raw < 0.0185 ? -0.2 : 0) - slowT * 0.02) * raw * 1.2;
+  slowT += ((raw > 0.032 ? 1 : raw < 0.0205 ? -0.2 : 0) - slowT * 0.02) * raw * 1.2;
   if (slowT > 2 && level < LEVELS.length - 1 && !S.tuned) { trial = { from: level, was: pace, t: 0 }; go(level + 1); } else if (slowT < -2 && level > best) go(level - 1);
 }
 function frame(now) {
@@ -819,7 +843,7 @@ function tick(dt) {
     if ((sendT -= dt) < 0) { sendT = 1 / 15; send({ t: 'st', p: me.pos.toArray().map(v => Math.round(v * 100) / 100), y: me.cy, h: me.pitch, a: me.anim }); }
     let heat = 0; for (const m of mobs.values()) if (m.pos.distanceTo(me.pos) < 260) heat += m.kind === 'mother' ? 1 : 0.2; snd.heat += (Math.min(1, heat) - snd.heat) * Math.min(1, dt * 0.8); hud(dt); stepBubbles(dt);
   } else if (S.playing) {
-    S.gagT -= dt; stepRun(dt); { const still = me.vel.lengthSq() < 0.1 && !mouse.fire && !mouse.recent && me.car < 0 && !S.chat && !bodycam.on; S.idle = still ? S.idle + dt : 0; if (S.idle > 28) { S.idle = 0; gag('idle'); } if (me.car >= 0) { me.drive = (me.drive || 0) + dt; if (me.drive > 14) { me.drive = -400; gag('car'); } } }
+    S.gagT -= dt; stepRun(dt); { const far = Math.hypot(me.pos.x - (S.ix || 0), me.pos.y - (S.iy || 0), me.pos.z - (S.iz || 0)) > 0.6; if (far) { S.ix = me.pos.x; S.iy = me.pos.y; S.iz = me.pos.z; } const still = !far && !keys.size && [...mobs.values()].every(o => o.kind === 'ally' || o.pos.distanceTo(me.pos) > 25) && !mouse.fire && !mouse.recent && me.car < 0 && !S.chat && !bodycam.on; S.idle = still ? S.idle + dt : 0; if (S.idle > 28) { S.idle = 0; gag('idle'); } if (me.car >= 0) { me.drive = (me.drive || 0) + dt; if (me.drive > 14) { me.drive = -400; gag('car'); } } }
     { const k = S.menu ? 1 : pen.slow ? 0.25 : falls?.reach ? 0.4 : falls?.held ? 0.7 : S.game ? 1 : story.update(dt, t); flow += (k - flow) * Math.min(1, real * 8); } world.ambient(fx, me.pos);
     stepMe(dt); pair.step(dt, t); const G = big(); me.model.root.scale.setScalar(me.car >= 0 && !me.seat ? 0.68 : G); me.model.root.position.copy(me.pos); me.model.root.rotation.y = me.yaw; me.model.root.rotation.x = 0; me.lean = (me.lean || 0) + ((me.line ? clamp(me.vel.y * -0.018, -0.45, 0.45) : 0) - (me.lean || 0)) * Math.min(1, dt * 7); me.model.root.rotation.order = 'YXZ'; me.model.root.rotation.x = me.lean; me.model.root.visible = story.busy || !(me.cd3 < 1.1 * G);
     const L = bodycam.live, roped = me.line || falls?.reach, arms = roped ? lineArms(me.yaw, me.pos, me.lineEnd) : me.car < 0 ? L?.arms : null; me.model.update(dt, t, { anim: me.anim, pitch: me.pitch, speed: me.car >= 0 ? 0 : Math.hypot(me.vel.x, me.vel.z), arms, hand: pair.hand }); me.model.root.updateMatrixWorld(true); drawRope(id, pick, me.model, roped && me.lineEnd);
@@ -833,7 +857,7 @@ function tick(dt) {
     rift.visible = !!S.rift; if (S.rift) { const g = Math.min(1, (t - (S.waveT ?? -9)) / 3); rift.position.set(S.rift.x, 6.5, S.rift.z); rift.rotation.y = t * 0.5; rift.scale.set(g * (1 + Math.sin(t * 13) * 0.05), Math.min(1, g * 2), g); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, q = 5 * Math.random(); fx.spark(S.rift.x + Math.cos(a) * q, Math.random() * 11, S.rift.z + Math.sin(a) * q, -Math.cos(a) * q, 1, -Math.sin(a) * q, '#ff7a3a', 0.4, 0.8); } }
     if ((sendT -= dt) < 0) { sendT = 1 / 15; send({ t: 'st', p: me.pos.toArray().map(v => Math.round(v * 100) / 100), y: me.yaw, h: me.pitch, a: me.anim, r: arms || undefined }); }
     let heat = 0; for (const m of mobs.values()) { const d = m.pos.distanceTo(me.pos); if (d < 60 && m.kind !== 'ally') heat += m.kind === 'warden' ? 1 : 0.14; } if (S.room.versus && t - me.shootT < 0) heat += 0.3; snd.heat += (Math.min(1, heat) - snd.heat) * Math.min(1, dt * 0.8);
-    stepCamera(dt); if (S.game) arcade.step(dt, t); hud(dt); stepBubbles(dt);
+    stepCamera(dt); veil(); if (S.game) arcade.step(dt, t); hud(dt); stepBubbles(dt);
   } else {
     rift.visible = false; flow = 1; grade.uniforms.sad.value = grade.uniforms.hurt.value = 0; world.ambient(fx, stage); me.model.root.visible = true; me.model.root.position.copy(stage); me.model.root.rotation.set(0, Math.PI + 0.35 + Math.sin(t * 0.35) * 0.35, 0); me.model.setMood(faceOf(pick)); me.model.update(dt, t, { anim: 0, pitch: 0, speed: 0, arms: bodycam.live?.arms || POSE[pick] });
     camera.position.set(Math.sin(t * 0.22) * 0.3, 1.02, 38.1); camera.fov = !touch ? 34 : camera.aspect < 1 ? 56 : 38; if (touch) { const w = innerWidth, h = innerHeight; camera.aspect = w / h; if (w < h) camera.setViewOffset(w, h, 0, h * 0.2, w, h); else camera.setViewOffset(w, h, w * 0.23, h * 0.05, w, h); } camera.updateProjectionMatrix(); camera.lookAt(0, 0.86, 34); air.uniforms.lens.value = 0.5; air.uniforms.focus.value = 3.95; snd.heat = 0;
