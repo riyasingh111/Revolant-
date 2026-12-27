@@ -13,6 +13,7 @@ Open http://localhost:4870 in Chrome or Edge.
 
 | Mode | What happens |
 |---|---|
+| **Missions** | The main path: 24 short missions in six worlds, alone or with friends. Each has its own rule (sword only, the floor is lava, no weapons, being a giant, enemies you cannot see) and one clear goal. Three stars each: finish it, a second goal such as the time, and no falls |
 | Story, season two: Horizon | Six chapters with filmed scenes. A second city falls out of the sky, and the hero it sends is you. Swing between towers, choose who to save, fight yourself, then hold the sky together |
 | Story, season one: The Returns Department | Six comedy chapters told in comic pages that pause the game |
 | Home | Pick a partner (girlfriend, boyfriend or partner), have family dinner with Nan and Pip, go on a date, read messages |
@@ -30,6 +31,13 @@ The loading screen is a small one-button game with a dedication. It comes back w
 Each hero has a world, a vision and a mission, with a short film the first time you play them. Every story chapter opens with what happened, what changed and what to do, plus up to two optional small jobs (`tale.js`, `jobs.js`). In both seasons, and in the free city after a rescue, your partner fights beside you (`pair.js`). Lines are dealt like cards, so nothing repeats until everything was heard (`tell.js`).
 
 Realms change every two waves: Volthaven, The Aurora, The World's End, The Afterlife. Skyline summer and Two Skies can be chosen from Free city. Story progress is saved in your browser. A Warden boss arrives every third wave.
+
+## Levels and badges
+- **Points** come from every mode. Levels bring titles, money and new colours for your shots.
+- **29 badges**, bronze to gold, with a counter for the ones you are working on.
+- **Seven more kinds of enemy:** Bomber, Splitter, Tiny, Nurse, Knight, Sniper and Jumper. Each needs a different answer. In the free city, rifts take turns with six kinds of crowd.
+
+Mission rules are in `public/src/missions.js`, what you see of them in `quest.js`, levels and badges in `rank.js`. Progress is saved in your browser.
 
 ## Between the fights
 - **Money and shops:** fights, tasks and secret missions pay. Four stalls sell health, guns, gadgets and powers.

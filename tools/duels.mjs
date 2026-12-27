@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makePowers, KIT } from '../public/src/powers.js';
 import { HEROES, LIFE, makeCity, indexCity, collide } from '../public/src/shared.js';
-import { DUEL_HP, BLOCK, BACK, rule, toll } from '../public/src/duel.js';
+import { DUEL_HP, BLOCK, BACK, rule, toll, even } from '../public/src/duel.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), DT = 1 / 30, dice = Math.random, open = indexCity({ ...makeCity(), buildings: [] }); // an open crossing: no wall to help either side
 const GROUND = { undertow: 10, maelstrom: 11, furnace: 13, landfall: 15, upheaval: 18, whitenight: 21, leviathan: 12, stasis: 18, slam: 7.5 };
@@ -24,7 +24,7 @@ export function fight(h1, h2, o = {}) {
   const fx = new Clock(), day = () => 0.86 + dice() * 0.28, f = [fighter(h1, 14, day()), fighter(h2, -14, day())]; let t = 0;
   for (const a of f) {
     const b = a.foe = f[f[0] === a ? 1 : 0], body = () => ({ w: 'p', id: 1, x: b.pos.x, y: b.pos.y, z: b.pos.z, h: 1.9, rad: 0.55 });
-    a.hit = (d, k, how) => { if (b.hp <= 0) return; let p = OLD ? d * 0.6 * LIFE / (HEROES[b.hero].hp * LIFE) * 100 : toll(b.took, 1, how, d, t); if (t < b.shield) p *= OLD ? 0.25 : BLOCK; const r = rule(how); a.ult = Math.min(100, a.ult + Math.min(d * r.k, r.cap / 2) * 0.8 * (t < a.ulting ? 0.15 : 1)); b.ult = Math.min(100, b.ult + p * 0.4); b.hp -= p / 100 * DUEL_HP; b.last = t; a.dealt[how] = (a.dealt[how] || 0) + p; b.vel.add(V(Math.max(-40, Math.min(40, k[0])), k[1], Math.max(-40, Math.min(40, k[2])))); };
+    a.hit = (d, k, how) => { if (b.hp <= 0) return; let p = OLD ? d * 0.6 * LIFE / (HEROES[b.hero].hp * LIFE) * 100 : toll(b.took, 1, how, d, t) * even(a.hero, b.hero); if (t < b.shield) p *= OLD ? 0.25 : BLOCK; const r = rule(how); a.ult = Math.min(100, a.ult + Math.min(d * r.k, r.cap / 2) * 0.8 * (t < a.ulting ? 0.15 : 1)); b.ult = Math.min(100, b.ult + p * 0.4); b.hp -= p / 100 * DUEL_HP; b.last = t; a.dealt[how] = (a.dealt[how] || 0) + p; b.vel.add(V(Math.max(-40, Math.min(40, k[0])), k[1], Math.max(-40, Math.min(40, k[2])))); };
     a.P = makePowers({ fx, snd: { play() { } }, city: open, hear: () => 0,
       area: (p, r, d, k, how) => { const e = body(); if (Math.hypot(e.x - p.x, e.z - p.z) < r + e.rad && e.y < p.y + r && e.y + e.h > p.y - 2.5) a.hit(d, k(e), how); },
       segment: (p, q, r, d, how) => { const e = body(), x = q.x - p.x, z = q.z - p.z, L = x * x + z * z || 1, k = Math.max(0, Math.min(1, ((e.x - p.x) * x + (e.z - p.z) * z) / L)); if (Math.hypot(p.x + x * k - e.x, p.z + z * k - e.z) < r + e.rad && Math.abs(e.y + 0.95 - p.y) < 2.95) a.hit(d, [0, 4, 0], how); },

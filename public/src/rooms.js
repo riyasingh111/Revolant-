@@ -4,6 +4,7 @@ import { RULES, FOES } from './games.js';
 import { SEATS, seatAt } from './road.js';
 import { Life, PAY } from './life.js';
 import { Duel, DUEL_HP, BLOCK, BACK, toll } from './duel.js';
+import { Quest, KINDS, EVENTS, allows, stepKind, guarded } from './missions.js';
 
 const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15; // KEEP: how long an empty friends' city waits, in ms
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
@@ -18,8 +19,9 @@ const MOBS = {
   lancer: { hp: 42, speed: 5, rad: 0.7, dmg: 13, reach: 26, rate: 2.6, score: 15 },
   warden: { hp: 1400, speed: 4.2, rad: 2.6, dmg: 34, reach: 9, rate: 3.4, score: 250 },
   rival: { hp: 420, speed: 11.5, rad: 0.6, dmg: 11, reach: 24, rate: 1.1, score: 300 },
-  ...FOES,
+  ...FOES, ...KINDS,
 };
+const MELEE = { husk: 'a Husk', tiny: 'something very small', splitter: 'a Splitter', knight: 'a Knight' };
 
 export class Room {
   constructor(code, kind, versus, game = '') {
@@ -48,13 +50,14 @@ export class Room {
   }
 
   hurt(p, d, by) {
+    if (p.lamp) { this.quest?.harm(d); return; }
     if (p.hp <= 0 || this.time < p.safeUntil) return;
     d *= this.soft; if (this.time < p.shieldUntil) d *= by.duel ? BLOCK : 0.25;
     p.hp -= d; p.lastHurt = this.time;
-    this.all({ t: 'hurt', id: p.id, d: Math.round(d), by: by.id ?? 0 });
+    this.all({ t: 'hurt', id: p.id, d: Math.round(d), by: by.id ?? 0 }); if (this.quest) this.quest.hits++;
     if (p.hp > 0 && p.hp < p.max * 0.35 && !by.ws) this.life.mom(p); if (p.hp > 0 || this.life.spared(p)) return;
     p.hp = 0; p.deaths++; if (p.car >= 0) { this.out(p); this.all({ t: 'cars', cars: this.cars }); }
-    this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this); if (this.cup) this.fall();
+    this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this); this.quest?.fell(p); if (this.cup) this.fall();
     if (by.ws) {
       by.kills++; by.score += 100;
       if (this.versus && this.duel.on && !this.duel.over) { by.hp = Math.min(by.max, by.hp + (by.max - by.hp) * 0.5); if (++this.scores[by.crew] >= this.duel.goal) this.duel.won(by.crew); }
@@ -70,8 +73,15 @@ export class Room {
       this.mobs.delete(m.id);
       p.kills++; p.score += MOBS[m.kind].score; if (p.hp > 0) p.hp = Math.min(p.max, p.hp + p.max * 0.06); // a takedown gives a little breath back
       this.all({ t: 'mdie', id: m.id, k: m.kind, by: p.id, p: [r2(m.x), r2(m.y), r2(m.z)] }); this.life.killed(p, m);
+      if (m.kind === 'bomber') this.later(0.1, () => this.blast(m, p)); if (m.kind === 'splitter') for (const s of [-1, 1]) this.spawn('tiny', m.x + s * 0.9, m.z); this.quest?.down(m);
       this.rules?.down?.(this, m); if (m.kind === 'warden' && !this.game) for (const o of [...this.mobs.values()]) if (o.kind !== 'ally') { this.mobs.delete(o.id); this.all({ t: 'mdie', id: o.id, k: o.kind, by: p.id, p: [r2(o.x), r2(o.y), r2(o.z)] }); }
     }
+  }
+
+  // A bomber goes up: bad for you, worse for whoever stood next to him.
+  blast(m, by) {
+    this.all({ t: 'blast', at: [r2(m.x), r2(m.y), r2(m.z)] }); for (const p of this.alive()) if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < 4.4) this.hurt(p, MOBS.bomber.dmg, { name: 'a Bomber' }); if (this.quest?.lamp && Math.hypot(this.quest.lamp.x - m.x, this.quest.lamp.z - m.z) < 5) this.quest.harm(MOBS.bomber.dmg);
+    by ||= this.alive()[0]; if (by) for (const o of [...this.mobs.values()]) { const x = o.x - m.x, z = o.z - m.z, d = Math.hypot(x, z) || 1; if (o.kind !== 'ally' && d < 6 && Math.abs(o.y - m.y) < 4) this.hitMob(by, o, o.max > 300 ? 70 : 140, x / d * 12, 7, z / d * 12); }
   }
 
   // Hero against hero: a share of the other one's full health, whoever they are.
@@ -99,6 +109,7 @@ export class Room {
   }
 
   director(dt) {
+    if (this.quest) { this.quest.tick(dt); return; }
     if (this.cup) { const live0 = [...this.players.values()][0];
       if (this.phase === 'calm' && (this.timer -= dt) <= 0) { this.phase = 'fight'; this.spawn('rival', 0, 4); const m = [...this.mobs.values()][0]; m.hero = this.cup; m.hp = m.max = live0?.max || DUEL_HP; m.ult = 9; m.rush = 3; m.turn = 1; }
       else if (this.phase === 'fight' && !this.mobs.size) { this.bout[0]++; if (this.bout[0] > 1) { this.phase = 'done'; this.all({ t: 'bout', s: 'won', b: this.bout }); this.all({ t: 'cupwin' }); } else { this.phase = 'calm'; this.timer = 4; if (live0?.hp > 0) live0.hp = live0.max; this.all({ t: 'bout', s: 'up', b: this.bout }); } }
@@ -119,12 +130,13 @@ export class Room {
       this.rift = spot; this.phase = 'fight';
       const boss = this.wave % 3 === 0;
       if (!this.lock && !this.life.free) { const k = Math.floor((this.wave - 1) / 2); this.realm = k ? (this.realm0 + k) % 4 : this.realm0; }
-      this.all({ t: 'wave', n: this.wave, boss, rift: spot, realm: this.realm });
+      if (!this.deck?.length) this.deck = EVENTS.map((_, i) => i).sort(() => Math.random() - 0.5); const e = this.wave > 1 && !boss && !this.versus ? this.deck.pop() : -1, E = EVENTS[e];
+      this.all({ t: 'wave', n: this.wave, boss, rift: spot, realm: this.realm, e });
       this.later(3, () => {
-        const count = Math.min(20, Math.round(3 + this.wave * 1.6 + this.players.size * 1.6));
+        const count = Math.min(22, Math.round((3 + this.wave * 1.6 + this.players.size * 1.6) * (E?.many || 1)));
         for (let i = 0; i < count; i++) this.later(i * 0.35, () => {
           const a = Math.random() * 6.28, q = 2 + Math.random() * 5;
-          this.spawn(Math.random() < 0.3 ? 'lancer' : 'husk', spot.x + Math.cos(a) * q, spot.z + Math.sin(a) * q);
+          this.spawn(E ? E.mix[i % E.mix.length] : Math.random() < 0.3 ? 'lancer' : 'husk', spot.x + Math.cos(a) * q, spot.z + Math.sin(a) * q);
         });
         if (boss) this.spawn('warden', spot.x, spot.z);
         this.ready = this.time + count * 0.35 + 0.5; this.later(count * 0.35 + 1, () => this.life.waver());
@@ -145,25 +157,26 @@ export class Room {
       const d = Math.hypot(p.x - m.x, p.z - m.z) + Math.abs(p.y - m.y) * 0.5 - (p.id === m.aggro ? 12 : 0);
       if (d < best) { best = d; t = p; }
     }
-    let slow = 1;
+    if (this.quest?.lamp && best > 7) t = this.quest.lamp; let slow = 1;
     for (const f of this.fields) if (Math.hypot(f.x - m.x, f.z - m.z) < f.r) slow = m.kind === 'warden' ? 0.45 : 0.08;
     const sdt = dt * slow;
-    m.slow = slow < 1;
+    m.slow = slow < 1; if (stepKind(this, m, t, sdt * this.quick, MOBS)) return;
     let mx = 0, mz = 0;
     if (t) {
       const dx = t.x - m.x, dz = t.z - m.z, d = Math.hypot(dx, dz) || 1, dy = t.y - m.y;
-      m.yaw = Math.atan2(-dx, -dz);
-      const keep = m.kind === 'lancer' ? 15 : m.kind === 'warden' ? 5 : 1.5;
-      if (d > keep) { mx = dx / d; mz = dz / d; }
+      const face = Math.atan2(-dx, -dz); if (m.kind === 'knight') m.yaw += Math.max(-1.7 * sdt, Math.min(1.7 * sdt, Math.atan2(Math.sin(face - m.yaw), Math.cos(face - m.yaw)))); else m.yaw = face;
+      const keep = m.kind === 'lancer' ? 15 : m.kind === 'warden' ? 5 : m.kind === 'jumper' ? 9 : 1.5, melee = MELEE[m.kind];
+      if (m.kind === 'nurse') { const w = m.ward, q = w ? Math.hypot(w.x - m.x, w.z - m.z) || 1 : 0; if (d < 11) { mx = -dx / d; mz = -dz / d; } else if (q > 7) { mx = (w.x - m.x) / q; mz = (w.z - m.z) / q; } }
+      else if (d > keep) { mx = dx / d; mz = dz / d; }
       else if (m.kind === 'lancer' && d < 9) { mx = -dx / d; mz = -dz / d; }
-      m.cd -= sdt;
-      if (m.cd <= 0 && d < k.reach && (m.kind !== 'husk' || Math.abs(dy) < 2.5) && (m.kind === 'warden' || this.time >= t.next)) {
+      const armed = melee || m.kind === 'lancer' || m.kind === 'warden'; if (armed) m.cd -= sdt;
+      if (armed && m.cd <= 0 && d < k.reach && (!melee || Math.abs(dy) < 2.5) && (m.kind === 'warden' || this.time >= t.next)) {
         m.cd = k.rate; if (m.kind !== 'warden') t.next = this.time + Math.max(0.4, 0.85 - this.wave * 0.05); // a crowd takes turns, faster in later waves
-        if (m.kind === 'husk') { this.all({ t: 'swing', id: m.id }); this.later(0.28, () => { if (this.mobs.has(m.id) && t.hp > 0 && Math.hypot(t.x - m.x, t.z - m.z) < k.reach + 0.7 && Math.abs(t.y - m.y) < 2.5) this.hurt(t, k.dmg, { name: 'a Husk' }); }); } // step back or jump and it misses
+        if (melee) { this.all({ t: 'swing', id: m.id }); this.later(0.28, () => { if (this.mobs.has(m.id) && t.hp > 0 && Math.hypot(t.x - m.x, t.z - m.z) < k.reach + 0.7 && Math.abs(t.y - m.y) < 2.5) this.hurt(t, k.dmg, { name: melee }); }); } // step back or jump and it misses
         else if (m.kind === 'lancer') {
           const to = { x: t.x, y: t.y + 1, z: t.z }, fly = 0.35 + d / 45;
           this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly });
-          this.later(fly, () => { for (const p of this.alive()) if (Math.hypot(p.x - to.x, p.y + 1 - to.y, p.z - to.z) < 1.9) this.hurt(p, k.dmg, { name: 'a Lancer' }); });
+          this.later(fly, () => { for (const p of this.alive()) if (Math.hypot(p.x - to.x, p.y + 1 - to.y, p.z - to.z) < 1.9) this.hurt(p, k.dmg, { name: 'a Lancer' }); if (t.lamp) this.hurt(t, k.dmg, {}); });
         } else {
           const at = { x: t.x, z: t.z, y: t.y };
           this.all({ t: 'slam', id: m.id, at: [r2(at.x), r2(at.y), r2(at.z)], r: 7.5, fly: 1.25 });
@@ -220,7 +233,7 @@ export class Room {
       m: [...this.mobs.values()].map(m => [m.id, m.kind[0], r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), Math.ceil(m.hp), Math.ceil(m.max), m.slow ? 1 : 0, m.hero, m.pitch === undefined ? undefined : r2(m.pitch), m.pal ? 3 : m.yield ? 2 : m.waver ? 1 : 0]),
       left: this.phase === 'fight' ? this.foes() : -1, c: this.life.view(),
       next: this.phase === 'calm' ? Math.max(0, Math.ceil(this.timer)) : 0,
-      sc: this.versus ? this.scores : undefined, du: this.versus && this.duel.on ? this.duel.goal : undefined, g: this.rules?.view(this),
+      sc: this.versus ? this.scores : undefined, du: this.versus && this.duel.on ? this.duel.goal : undefined, g: this.rules?.view(this), q: this.quest?.view(),
     });
   }
   roster() {
@@ -240,7 +253,7 @@ function findRoom(m) {
   if (m.mode === 'join') {
     const code = text(m.code, 5).toUpperCase(), r = rooms.get(code);
     if (r || !m.back || !/^[A-Z2-9]{5}$/.test(code) || rooms.size >= MAX_ROOMS) return r;
-    const again = new Room(code, 'friends', !!m.versus && !game, game); if (!game) again.realm = again.realm0 = Math.floor(num(m.realm, 0, 5)); if (m.traitor && game !== 'stars') again.life.betray(); rooms.set(code, again); return again; // the server restarted under a match: friends meet again under the same code
+    const again = new Room(code, 'friends', !!m.versus && !game, game); if (!game) again.realm = again.realm0 = Math.floor(num(m.realm, 0, 5)); if (m.traitor && game !== 'stars') again.life.betray(); if (Number.isFinite(m.quest) && !game && !m.versus && !m.traitor) again.quest = new Quest(again, m.quest); rooms.set(code, again); return again; // the server restarted under a match: friends meet again under the same code
   }
   if (m.mode === 'world') {
     for (const r of rooms.values()) if (r.kind === 'world' && r.game === game && (game || r.versus === !!m.versus) && r.players.size < MAX_PLAYERS) return r;
@@ -251,8 +264,10 @@ function findRoom(m) {
   if (kind !== 'world' && !game) r.realm = r.realm0 = Math.floor(num(m.realm, 0, 5));
   if (kind === 'solo' && !game) { // story chapters and cup rounds
     r.lock = !!m.lock; r.wave = Math.floor(num(m.wave0, 0, 8));
+    if (Number.isFinite(m.quest)) r.quest = new Quest(r, m.quest);
     if (Object.hasOwn(HEROES, m.rival)) { r.cup = m.rival; r.rung = Math.floor(num(m.rung, 0, 6)); r.timer = 4; }
   }
+  if (kind === 'friends' && !game && !r.versus && !m.traitor && Number.isFinite(m.quest)) r.quest = new Quest(r, m.quest);
   if (m.traitor && kind === 'friends' && !r.versus && game !== 'stars') r.life.betray();
   rooms.set(r.code, r);
   return r;
@@ -288,8 +303,8 @@ export function connect(ws) {
       room = r;
       me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: r.versus ? DUEL_HP : HEROES[hero].hp * LIFE, hp: r.versus ? DUEL_HP : HEROES[hero].hp * LIFE, x: s.x, y: s.y || 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + (r.versus ? 4 : 6), lastHurt: -9, next: 0, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
       if (r.versus && r.duel.on) Object.assign(me, (({ x, z }) => ({ x, z }))(r.duel.spot(me))); r.life.arrive(me, m); r.players.set(me.id, me);
-      send({ t: 'welcome', id: me.id, code: r.code, kind: r.kind, versus: r.versus, game: r.game, goal: r.duel.goal, max: me.max, cars: r.cars, wave: r.wave, rift: r.rift, realm: r.realm, at: [me.x, me.y, me.z], twist: r.life.twist, traitor: !!r.life.tr }); r.life.gear(me);
-      r.roster();
+      send({ t: 'welcome', id: me.id, code: r.code, kind: r.kind, versus: r.versus, game: r.game, goal: r.duel.goal, max: me.max, cars: r.cars, wave: r.wave, rift: r.rift, realm: r.realm, at: [me.x, me.y, me.z], twist: r.life.twist, traitor: !!r.life.tr, quest: r.quest?.n }); r.life.gear(me);
+      r.roster(); r.quest?.join(me);
       r.all({ t: 'note', s: me.name + ' entered Volthaven' }, me.id);
       return;
     }
@@ -321,7 +336,9 @@ export function connect(ws) {
           if (!room.versus || o.crew === me.crew || o.hp <= 0 || room.time < o.safeUntil) return;
           me.duel = 1; room.hurt(o, room.strike(me, o, how, d) * room.duel.edge(me, o), me);
           if (o.ws.readyState === 1) o.ws.send(JSON.stringify({ t: 'push', k }));
-        } else room.hitMob(me, o, o.kind === 'rival' ? room.strike(me, o, how, d) : d, k[0] || 0, k[1] || 0, k[2] || 0);
+        } else if (room.quest && (!allows(room.quest.M.arms, how) || room.quest.s !== 'play')) return;
+        else if (guarded(o, me, how)) { room.all({ t: 'clank', id: o.id, by: me.id }); room.hitMob(me, o, d * 0.1, 0, 0, 0); }
+        else room.hitMob(me, o, o.kind === 'rival' ? room.strike(me, o, how, d) : d, k[0] || 0, k[1] || 0, k[2] || 0);
         return;
       }
       case 'fx': {
@@ -342,12 +359,14 @@ export function connect(ws) {
       }
       case 'respawn': {
         if (me.hp > 0 || !cool('respawn', 2)) return;
-        const s = room.rules ? room.rules.spawn(room) : room.versus ? room.duel.spot(me) : room.cup ? { x: 0, z: 30 } : streetSpot(Math.random);
+        const s = room.rules ? room.rules.spawn(room) : room.versus ? room.duel.spot(me) : room.cup ? { x: 0, z: 30 } : room.quest ? room.quest.spot(me) : streetSpot(Math.random);
         Object.assign(me, { hp: me.max, x: s.x, y: s.y || 0, z: s.z, safeUntil: room.time + (room.versus ? 3 : 5), hist: [] });
         send({ t: 'spawn', at: [me.x, me.y, me.z], y: s.yaw }); if (room.cup) { room.square(); me.safeUntil = room.time + 2; } room.later(1.2, () => room.players.has(me.id) && room.life.mom(me));
         return;
       }
       case 'buy': room.life.buy(me, m.k); return;
+      case 'quest': if (room.quest && Number.isFinite(m.n) && (room.quest.s !== 'play' || room.kind === 'solo') && cool('quest', 0.5)) { room.paused = false; room.quest.begin(m.n); } return; // the next mission, or this one again
+      case 'perk': if (!room.versus && cool('perk', 3)) room.life.pay(me, 60, 'Level up'); return;
       case 'star': room.life.star(me, !!m.job); return;
       case 'pal': room.life.recruit(me, m.id); return; // a hand for a villain who gave up
       case 'go': room.rules?.go?.(room, me); return; // through a gate

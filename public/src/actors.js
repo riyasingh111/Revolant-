@@ -279,11 +279,16 @@ function molten(c, k) { const m = glow(c, k); m.onBeforeCompile = s => { s.unifo
 const MOLT = { value: 0 };
 // Rift creatures: broken black glass around a burning core.
 const G = {}, MM = {};
+// A heater shield: flat top, pointed foot, bowed towards you.
+const shieldGeo = () => { if (G.shield) return G.shield; const h = new THREE.Shape(); h.moveTo(-0.6, 0.82); h.quadraticCurveTo(0, 0.7, 0.6, 0.82); h.bezierCurveTo(0.68, -0.1, 0.42, -0.6, 0, -0.95); h.bezierCurveTo(-0.42, -0.6, -0.68, -0.1, -0.6, 0.82); const g = new THREE.ExtrudeGeometry(h, { depth: 0.07, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 10 }), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + p.getX(i) ** 2 * 0.5); g.computeVertexNormals(); return G.shield = g; };
+// What each new kind is made of: light, shell, size.
+const LOOK = { bomber: ['#ffc21a', '#4a1710', 1], splitter: ['#c66bff', '#33205a', 1.2], tiny: ['#ff9a3a', '#5e3414', 0.55], nurse: ['#4dff9a', '#dfe9e4', 1], knight: ['#6fb4ff', '#7d8d9c', 1.22], eye: ['#ff3a3a', '#1d2128', 1], jumper: ['#2affc8', '#0f4a43', 1.05] };
 function mobAssets() {
   if (G.core) return;
   G.core = new THREE.IcosahedronGeometry(0.26, 5); G.shard = splinter(); G.ring = new THREE.TorusGeometry(1, 0.02, 8, 72);
   MM.shell = rim(new THREE.MeshStandardMaterial({ color: 0x1b1822, roughness: 0.16, metalness: 0.05 })); MM.shell.userData.glass = true;
   MM.eye = glow('#fffbe8', 1.15); MM.pupil = glow('#0b0612', 1); MM.tie = std('#ff3d5e', 0.6, 0); MM.card = glow('#ffffff', 1); G.ball = new THREE.SphereGeometry(1, 18, 14); G.box = new THREE.BoxGeometry(1, 1, 1);
+  for (const [k, [c, s]] of Object.entries(LOOK)) { MM[k] = glow(c, 2.3); MM['c_' + k] = molten(c, 2.8); MM['s_' + k] = rim(new THREE.MeshStandardMaterial({ color: s, roughness: k === 'knight' ? 0.34 : 0.55, metalness: k === 'knight' ? 0.75 : 0.05 })); }
   { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 128; c.height = 96; x.fillStyle = '#ff3d5e'; x.fillRect(0, 0, 128, 96); x.fillStyle = '#fff'; x.fillRect(5, 28, 118, 63); x.font = '22px Impact'; x.textAlign = 'center'; x.fillText('HELLO, I AM', 64, 22); x.fillStyle = '#0b0612'; x.font = '56px Impact'; x.fillText('No. 4', 64, 80); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; MM.badge = new THREE.MeshBasicMaterial({ map: t }); }
   MM.husk = glow('#ff5a2a', 2.6); MM.lancer = glow('#c8f04a', 2.2); MM.warden = glow('#ff3b3b', 2.8); MM.hit = glow('#ffffff', 3); MM.ice = glow('#9be8a0', 1.6); MM.c_husk = molten('#ff5a2a', 3.4); MM.c_lancer = molten('#b8f04a', 2.6); MM.c_warden = molten('#ff3b2b', 3.6); MM.c_ally = molten('#4fd0ff', 2.8); MM.armour = rim(new THREE.MeshStandardMaterial({ color: 0xb9c7cf, roughness: 0.42, metalness: 0.5 })); MM.gun = new THREE.MeshStandardMaterial({ color: 0x23282d, roughness: 0.4, metalness: 0.8 }); MM.stripe = glow('#4fd0ff', 1.8);
 }
@@ -296,14 +301,14 @@ export class Rival {
 export class Mob {
   constructor(kind) {
     mobAssets(); this.kind = kind; this.flash = 0; this.act = 9;
-    const g = this.root = new THREE.Group(), n = this.body = new THREE.Group(), skin = kind === 'ally' ? MM.armour : MM.shell; g.add(n);
+    const g = this.root = new THREE.Group(), n = this.body = new THREE.Group(), look = LOOK[kind], floats = kind === 'lancer' || kind === 'eye' || kind === 'nurse', skin = look ? MM['s_' + kind] : kind === 'ally' ? MM.armour : MM.shell; g.add(n);
     const sh = (x, y, z, sx, sy, sz, rx = 0, rz = 0, p = n) => { const m = new THREE.Mesh(G.shard, skin); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, 0, rz); m.castShadow = true; p.add(m); return m; };
     this.core = new THREE.Mesh(G.core, MM['c_' + kind]); this.core.position.set(0, 1.25, 0); n.add(this.core);
     this.legs = [];
-    if (kind === 'lancer') {
+    if (floats) {
       sh(0, 1.7, 0.1, 0.22, 0.6, 0.22); sh(0, 0.75, 0.1, 0.2, 0.65, 0.2);
       this.bow = [sh(0.55, 1.3, -0.2, 0.09, 0.85, 0.14, 0.3, -0.3), sh(-0.55, 1.3, -0.2, 0.09, 0.85, 0.14, 0.3, 0.3)];
-      this.halo = new THREE.Mesh(G.ring, MM.lancer); this.halo.scale.setScalar(0.5); this.halo.position.set(0, 1.25, -0.25); n.add(this.halo);
+      this.halo = new THREE.Mesh(G.ring, MM[kind]); this.halo.scale.setScalar(0.5); this.halo.position.set(0, 1.25, -0.25); n.add(this.halo);
     } else {
       sh(0, 1.65, 0.05, 0.42, 0.34, 0.36); sh(0.3, 1.45, 0, 0.3, 0.42, 0.28, 0, -0.5); sh(-0.3, 1.45, 0, 0.3, 0.42, 0.28, 0, 0.5); sh(0, 0.9, 0.05, 0.24, 0.3, 0.2);
       this.jaw = sh(0, 1.98, -0.18, 0.17, 0.22, 0.24, 0.5);
@@ -313,6 +318,16 @@ export class Mob {
     if (kind === 'ally') { // the city's own soldiers: same workshop, better employer
       const b = (m, x, y, z, a, c, d, p = n) => { const o = new THREE.Mesh(G.box, m); o.position.set(x, y, z); o.scale.set(a, c, d); p.add(o); }; b(MM.gun, 0, -0.98, -0.42, 0.09, 0.14, 0.85, this.arms[1]); b(MM.gun, 0, -1.08, -0.2, 0.07, 0.2, 0.1, this.arms[1]); b(MM.stripe, 0, -0.93, -0.5, 0.1, 0.03, 0.4, this.arms[1]); b(MM.stripe, 0.42, 1.62, -0.2, 0.05, 0.22, 0.05); b(MM.stripe, -0.42, 1.62, -0.2, 0.05, 0.22, 0.05); b(MM.gun, 0, 1.45, 0.34, 0.42, 0.5, 0.2);
     }
+    if (look) { // props, so you can tell them apart from across the street
+      const b = (m, x, y, z, a, c, d, r = 0, geo = G.box) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(a, c, d); o.rotation.z = r; o.castShadow = true; n.add(o); return o; }, L = MM[kind];
+      if (kind === 'bomber') { b(MM.gun, 0, 1.4, 0.52, 0.46, 0.46, 0.46, 0, G.ball); b(L, 0, 1.4, 0.52, 0.475, 0.07, 0.475, 0, G.ball); b(L, 0, 1.4, 0.52, 0.07, 0.475, 0.475, 0, G.ball); b(MM.gun, 0, 1.92, 0.52, 0.09, 0.16, 0.09); b(L, 0.05, 2.08, 0.52, 0.06, 0.06, 0.06, 0, G.ball); }
+      if (kind === 'knight') { const S = shieldGeo(); b(MM.gun, 0, 1.2, -0.72, 0.98, 1, 1, 0, S); b(skin, 0, 1.22, -0.8, 0.86, 0.88, 1, 0, S); for (const s of [-1, 1]) for (const y of [1.5, 1.2]) b(L, s * 0.17, y, -0.93, 0.44, 0.075, 0.04, s * 0.6); b(skin, 0, 2.25, -0.15, 0.4, 0.26, 0.44); b(L, 0, 2.5, -0.05, 0.07, 0.26, 0.42); }
+      if (kind === 'nurse') { b(MM.tie, 0, 1.3, -0.42, 0.13, 0.4, 0.05); b(MM.tie, 0, 1.3, -0.42, 0.4, 0.13, 0.05); b(skin, 0, 2.12, -0.05, 0.46, 0.16, 0.36); b(MM.tie, 0, 2.13, -0.24, 0.13, 0.05, 0.03); b(MM.tie, 0, 2.13, -0.24, 0.05, 0.13, 0.03); }
+      if (kind === 'splitter') { for (const s of [-1, 1]) { b(skin, s * 0.36, 2.0, -0.08, 0.25, 0.29, 0.25, 0, G.ball); b(MM.eye, s * 0.36, 2.04, -0.3, 0.1, 0.12, 0.05, 0, G.ball); b(MM.pupil, s * 0.36, 2.03, -0.345, 0.04, 0.05, 0.02, 0, G.ball); } b(L, 0, 1.45, -0.32, 0.045, 0.85, 0.04); }
+      if (kind === 'jumper') for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const r = b(L, s * 0.2, 0.12 + i * 0.13, 0, 0.15, 0.15, 0.6, 0, G.ring); r.rotation.x = Math.PI / 2 + 0.16; }
+      if (kind === 'eye') { b(MM.gun, 0.34, 1.62, -0.55, 0.1, 0.13, 1.5); b(L, 0.34, 1.62, -1.32, 0.07, 0.07, 0.05); b(MM.gun, 0.34, 1.78, -0.35, 0.08, 0.1, 0.4); }
+      n.scale.setScalar(look[2]); this.big = look[2];
+    }
     if (kind === 'warden') {
       n.scale.setScalar(4);
       this.rings = [1.1, 1.45].map((r, i) => { const m = new THREE.Mesh(G.ring, MM.warden); m.scale.setScalar(r); m.position.y = 1.35; m.rotation.x = 1.3 + i * 0.3; n.add(m); return m; });
@@ -320,11 +335,11 @@ export class Mob {
     }
     // Faces: they are office staff, and it shows.
     const ball = (m, x, y, z, a, b = a, c = a) => { const o = new THREE.Mesh(G.ball, m); o.position.set(x, y, z); o.scale.set(a, b, c); n.add(o); return o; };
-    if (kind === 'lancer') { ball(MM.eye, 0, 1.86, -0.12, 0.17, 0.17, 0.12); ball(MM.pupil, 0, 1.86, -0.225, 0.07, 0.085, 0.03); const lid = new THREE.Mesh(G.box, MM.shell); lid.position.set(0, 1.97, -0.17); lid.scale.set(0.38, 0.1, 0.2); n.add(lid); }
-    else for (const s of [-1, 1]) { const w = kind === 'warden'; ball(w ? MM.warden : MM.eye, s * 0.115, 2.02, -0.33, 0.105, w ? 0.07 : 0.13, 0.07); ball(MM.pupil, s * 0.1, 2.01, -0.392, 0.036, w ? 0.04 : 0.05, 0.02); if (w) { const b = new THREE.Mesh(G.box, MM.shell); b.position.set(s * 0.12, 2.12, -0.36); b.scale.set(0.26, 0.07, 0.12); b.rotation.z = s * 0.45; n.add(b); } }
+    if (floats) { ball(kind === 'eye' ? MM.eye_ ||= glow('#ff3a3a', 2) : MM.eye, 0, 1.86, -0.12, 0.17, 0.17, 0.12); ball(MM.pupil, 0, 1.86, -0.225, 0.07, 0.085, 0.03); const lid = new THREE.Mesh(G.box, MM.shell); lid.position.set(0, 1.97, -0.17); lid.scale.set(0.38, 0.1, 0.2); n.add(lid); }
+    else if (kind !== 'splitter') for (const s of [-1, 1]) { const w = kind === 'warden'; ball(w ? MM.warden : MM.eye, s * 0.115, 2.02, -0.33, 0.105, w ? 0.07 : 0.13, 0.07); ball(MM.pupil, s * 0.1, 2.01, -0.392, 0.036, w ? 0.04 : 0.05, 0.02); if (w) { const b = new THREE.Mesh(G.box, MM.shell); b.position.set(s * 0.12, 2.12, -0.36); b.scale.set(0.26, 0.07, 0.12); b.rotation.z = s * 0.45; n.add(b); } }
     this.rig = rig(kind, g, n, { TOON, apart: [this.core], keep: [this.halo, ...(this.rings || [])].filter(Boolean), radius: kind === 'warden' ? 11 : 2.6, height: kind === 'warden' ? 5 : 1.2 });
     this.pos = V(0, 0, 0); this.yaw = 0; this.hp = this.max = 1;
-    this.h = kind === 'warden' ? 8.4 : 2.1; this.rad = kind === 'warden' ? 2.8 : 0.75;
+    this.h = kind === 'warden' ? 8.4 : 2.1 * (this.big || 1); this.rad = kind === 'warden' ? 2.8 : 0.75 * (this.big || 1);
   }
   // Intern 4's uniform, used in the comics.
   intern() { this.core.scale.setScalar(0.5); this.core.visible = false; const put = (g, m, x, y, z, a, b, c, r = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(a, b, c); o.rotation.z = r; this.body.add(o); }; put(G.shard, MM.tie, 0, 1.6, -0.34, 0.06, 0.06, 0.05); put(G.shard, MM.tie, 0.01, 1.32, -0.33, 0.085, 0.26, 0.03); put(G.box, MM.badge, 0.27, 1.5, -0.32, 0.24, 0.18, 0.01, 0.12); }
@@ -339,6 +354,7 @@ export class Mob {
     if (this.halo) { n.position.y = 0.35 + Math.sin(this.ph * 0.5) * 0.12; this.halo.rotation.z = t * 2; this.halo.scale.setScalar(0.5 + hit * 0.4); }
     this.rings?.forEach((r, i) => { r.rotation.z += dt * k * (i ? -0.9 : 1.2); r.rotation.y = Math.sin(t * 0.7 + i) * 0.4; });
     n.rotation.x = -Math.min(0.35, speed * 0.04);
+    if (this.fuse > 0) { this.fuse -= dt; this.flash = Math.sin(t * 60) > 0 ? 0.02 : 0; n.scale.setScalar(this.big * (1.35 - this.fuse * 0.45)); }
     this.core.scale.setScalar(1 + Math.sin(t * 6) * 0.1);
     this.core.material = this.flash > 0 ? MM.hit : this.slow ? MM.ice : MM['c_' + this.kind]; MOLT.value = t;
   }

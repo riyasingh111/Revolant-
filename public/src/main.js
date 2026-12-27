@@ -34,6 +34,9 @@ import { Pen } from './pen.js';
 import { ROAD, SEATS, seatAt } from './road.js';
 import { Town } from './town.js';
 import { rule } from './duel.js';
+import { EVENTS } from './missions.js';
+import { QuestPlay } from './quest.js';
+import { Rank } from './rank.js';
 
 const $ = s => document.querySelector(s);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -74,7 +77,7 @@ const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 
   grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.5,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.1,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
-let town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
+let quest = null, rank = null, town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
 // Automatic quality on phones: [scene pixels per screen point, contact shadows and wet reflections]. The best level that ran well is remembered.
 const LEVELS = [[2, 1], [1.75, 1], [1.5, 1], [1.5, 0], [1.25, 0], [1.05, 0]]; let level = clamp(Math.round(+store.get('level', 2)) || 0, 0, LEVELS.length - 1), best = 0;
 function resize() {
@@ -187,14 +190,14 @@ async function beginRun() {
   } else { const h = ladder()[r.i]; await page(vsPage(h, r.i), { title: 'The Skyline Cup', last: 'Fight!' }); if (S.run === r) caption('Round ' + (r.i + 1) + '. ' + HEROES[h].name + '!', 3); }
 }
 async function finishRun() {
-  const r = S.run; if (!r || r.over) return; r.over = true; await new Promise(k => setTimeout(k, 1800)); if (S.run !== r) return;
+  const r = S.run; if (!r || r.over) return; r.over = true; if (r.type !== 'cup') { rank.count('chapter'); rank.xp(80); } await new Promise(k => setTimeout(k, 1800)); if (S.run !== r) return;
   if (r.type === 'two') {
     const c = SEASON2[r.i], end = r.i === SEASON2.length - 1; progress.two = end ? 0 : Math.max(progress.two, r.i + 1); if (end) store.set('horizon', 1); story.more(); await film(c.film.close); if (S.run !== r) return; if (end) leave(); else startRun('two', r.i + 1);
   } else if (r.type === 'story') {
     const c = CHAPTERS[r.i], end = r.i === CHAPTERS.length - 1; progress.ch = end ? 0 : Math.max(progress.ch, r.i + 1); await page(c.close, { title: end ? 'The end, for now' : 'Meanwhile...', last: end ? 'Back to the menu' : 'Go on' });
     if (S.run !== r) return; if (end) leave(); else startRun('story', r.i + 1);
   } else {
-    const end = r.i === 5; progress.cup = end ? 0 : r.i + 1; await page(winPage(ladder()[r.i]), { last: end ? 'The final' : 'Next round' }); if (S.run !== r) return;
+    const end = r.i === 5; progress.cup = end ? 0 : r.i + 1; if (end) rank.count('cup'); await page(winPage(ladder()[r.i]), { last: end ? 'The final' : 'Next round' }); if (S.run !== r) return;
     if (end) { await page(CUP_END, { title: 'Champion', last: 'Back to the menu' }); leave(); } else startRun('cup', r.i + 1);
   }
 }
@@ -262,11 +265,12 @@ function aim(assist) {
   aimPt.copy(o).addScaledVector(aimDir, far); return best;
 }
 
+const tone = () => rank.glow(t) || heroColor(pick); // the colour of your shots
 function shoot(assist) {
-  if (me.cd.gun > 0) return;
+  if (me.cd.gun > 0 || !quest.may('gun')) return;
   me.cd.gun = town.has('quick') ? 0.1 : 0.15; me.shootT = 0.35;
   const o = aim(assist), from = me.model.muzzle.getWorldPosition(V());
-  const twin = town.has('twin'); if (twin) { const q = V(Math.cos(me.cy) * 0.09, 0.03, -Math.sin(me.cy) * 0.09); fx.beam(from.clone().add(q), aimPt.clone().add(q), heroColor(pick)); from.sub(q); } fx.beam(from, aimPt.clone(), heroColor(pick)); fx.light(from, heroColor(pick), 14, 0.06); if (!TOON.value) { fx.puff(from.x, from.y, from.z, aimDir.x * 3, aimDir.y * 3 + 0.4, aimDir.z * 3, heroColor(pick), 0.34, 0.22, 1.1, 0.5); if (aimPt.distanceTo(from) < 100) fx.puff(aimPt.x, aimPt.y, aimPt.z, -aimDir.x * 1.4, 0.9, -aimDir.z * 1.4, heroColor(pick), 0.55, 0.7, 0.5, 0.45); } snd.play('shot', 0.8);
+  const twin = town.has('twin'); if (twin) { const q = V(Math.cos(me.cy) * 0.09, 0.03, -Math.sin(me.cy) * 0.09); fx.beam(from.clone().add(q), aimPt.clone().add(q), tone()); from.sub(q); } fx.beam(from, aimPt.clone(), tone()); fx.light(from, tone(), 14, 0.06); if (!TOON.value) { fx.puff(from.x, from.y, from.z, aimDir.x * 3, aimDir.y * 3 + 0.4, aimDir.z * 3, heroColor(pick), 0.34, 0.22, 1.1, 0.5); if (aimPt.distanceTo(from) < 100) fx.puff(aimPt.x, aimPt.y, aimPt.z, -aimDir.x * 1.4, 0.9, -aimDir.z * 1.4, heroColor(pick), 0.55, 0.7, 0.5, 0.45); } snd.play('shot', 0.8);
   if (o) { const d = (o.head ? 19 : 12) * (twin ? 1.5 : 1); aimDir.copy(aimPt).sub(from).normalize(); hit(o, d, [aimDir.x * 2, 0.5, aimDir.z * 2], assist ? 'auto' : 'gun'); } else fx.burst(aimPt, '#ffd9a0', 6, 4, 0.18, 0.3); me.miss = o ? 0 : (me.miss || 0) + 1; if (me.miss > 28 && mobs.size) { me.miss = 0; gag('miss', 0.8); }
   if (town.has('boom') && (me.shots = (me.shots || 0) + 1) % 6 === 0) { const p = aimPt.clone(); fx.boom(p, 2.6, '#ff9a4a'); snd.play('boom', 0.3); area(p, 3.6, 30, q => [(q.x - p.x) * 3, 5, (q.z - p.z) * 3], 'boom'); }
   me.pitch += 0.003;
@@ -275,7 +279,7 @@ function shoot(assist) {
 const pair = new Pair({ mine: () => id, hero: () => pick, scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && S.c?.k !== 'rescue' && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
 const jobs = new Jobs({ touch: () => touch, stars: () => town?.has('star') || 0, spend: () => { town.gear.star--; send({ t: 'star', job: 1 }); }, scene, fx, snd, me, city, store, caption, love: () => story.d.who || 'wren', hero: () => pick, label: k => (k === 'other' ? other() : k === 'love' ? NAMES[story.d.who] || '' : NAMES[k]), reward: () => { me.ult = Math.min(100, me.ult + 35); pair.love = Math.min(100, pair.love + 40); } });
 function slash() {
-  if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move) return; const G = big();
+  if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move || !quest.may('sword')) return; const G = big();
   me.cd.sword = 0.36; me.model.slash(); snd.play('slash'); send({ t: 'fx', k: 'slash' });
   const heavy = me.model.combo === 0; let near = null, nd = 7 * G;
   for (const o of targets()) { const dx = o.x - me.pos.x, dz = o.z - me.pos.z, d = Math.hypot(dx, dz) - o.rad; if (d < nd && (dx * -Math.sin(me.cy) + dz * -Math.cos(me.cy)) / (d + o.rad + 0.01) > 0.3) { nd = d; near = o; } }
@@ -285,7 +289,7 @@ function slash() {
   fx.after(0.12, () => { for (const o of targets()) { const dx = o.x - me.pos.x, dz = o.z - me.pos.z, d = Math.hypot(dx, dz); if (d < 3.4 * G + o.rad && (dx * fxx + dz * fz) / (d || 1) > 0.1 && Math.abs(o.y + o.h / 2 - me.pos.y - G) < o.h / 2 + 2 * G) hit(o, heavy ? 46 : 27, [fxx * (heavy ? 14 : 6), heavy ? 6 : 2, fz * (heavy ? 14 : 6)], 'sword'); } });
 }
 function cast(slot, assist) {
-  if (space?.on) { space.cast(slot, assist); return; } if (me.car >= 0 || S.dead || story.busy) return;
+  if (space?.on) { space.cast(slot, assist); return; } if (me.car >= 0 || S.dead || story.busy || !quest.may('power')) return;
   const h = HEROES[pick], k = KIT[pick][slot];
   if (slot === 'r') { if (me.ult < 100) return; me.ult = 0; me.ulting = t + 6; S.ultSaid = false; } else { if (me.cd[slot] > 0) return; me.cd[slot] = h[slot].cd; }
   me.castT = 0.4; if (slot === 'r') jobs.note('ult');
@@ -446,11 +450,11 @@ function join(mode, extra, back) { // back: the code of a match to return to aft
   const dial = () => {
     const old = ws; ws = null; old?.close();
     const sock = ws = ALONE || (SERVER && solo) ? new LocalSocket() : new WebSocket(SERVER || (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/play');
-    sock.onopen = () => send({ t: 'join', mode, code, name: $('#name').value, hero: pick, crew: S.crew, versus: $('[name=rule]:checked').value === 'versus', traitor: $('[name=rule]:checked').value === 'traitor', purse: town.purse, ...crush(), realm: +$('#realm').value, ...extra });
+    sock.onopen = () => send({ t: 'join', mode, code, name: $('#name').value, hero: pick, crew: S.crew, versus: $('[name=rule]:checked').value === 'versus', traitor: $('[name=rule]:checked').value === 'traitor', quest: mode === 'create' && $('[name=rule]:checked').value === 'missions' ? rank.next : undefined, purse: town.purse, ...crush(), realm: +$('#realm').value, ...extra });
     sock.onmessage = e => { if (sock === ws) on(JSON.parse(e.data)); };
     sock.onclose = () => {
       if (sock !== ws) return;
-      if (S.playing) { const r = S.room; leave(); if (r.kind === 'solo') $('#msg').textContent = 'The match stopped. Start again when you are ready.'; else join(r.kind === 'friends' ? 'join' : 'world', { back: true, game: r.game, versus: r.versus, traitor: r.traitor, realm: r.realm }, r.code); return; }
+      if (S.playing) { const r = S.room; leave(); if (r.kind === 'solo') $('#msg').textContent = 'The match stopped. Start again when you are ready.'; else join(r.kind === 'friends' ? 'join' : 'world', { back: true, game: r.game, versus: r.versus, traitor: r.traitor, realm: r.realm, quest: r.quest !== undefined ? quest.n : undefined }, r.code); return; }
       if (!solo && Date.now() < until) { $('#msg').textContent = 'Waking the game server. It sleeps when nobody plays, so this can take a minute.'; setTimeout(() => { if (sock === ws) dial(); }, 2500); return; }
       ws = null; if (Waiting.on) Waiting.hide(); $('#msg').textContent = 'The game server is not answering. Try again in a minute, or play solo.';
     };
@@ -459,6 +463,7 @@ function join(mode, extra, back) { // back: the code of a match to return to aft
 // A sleeping server starts to wake as soon as somebody opens the page.
 if (SERVER.startsWith('wss://')) fetch(SERVER.replace(/^wss/, 'https').replace(/\/play$/, '/health'), { mode: 'no-cors' }).catch(() => { });
 function leave() {
+  quest.clear(); S.back = null; { const k = S.game && S.best; if (k && +store.get('best.' + k[0], 0) > k[1]) rank.xp(60); }
   S.run = null; if (S.game) { arcade.stop(); $('#realmcard').classList.remove('go'); space?.exit(scene); scenePass.scene = scene; S.game = ''; S.g = null; resize(); $('#pad .swing').lastChild.textContent = 'Swing'; $('#lock').hidden = true; } if (cinema.on) { cinema.end(false); S.film = false; } clearRun(); me.line = null; for (const m of ropes.values()) m.removeFromParent(); ropes.clear(); $('#camspot').append($('#cam')); drawHome(); for (const o of bubbles.splice(0)) o.b.remove(); drawModes();
   town.clear(); story.end(); story.dropMemorial(); S.phone = false; $('#phone').hidden = true; $('#log').replaceChildren(); $('#feed').replaceChildren(); capT = 0; $('#caption').classList.remove('on');
   const s = ws; ws = null; s?.close(); voice?.close(); voice = null;
@@ -476,7 +481,7 @@ function syncCars(list) {
     if (c.driver === id && me.car !== c.id) { me.seat = 0; me.car = c.id; me.pos.set(c.x, 0, c.z); me.yaw = c.yaw; me.spd = 0; snd.play('whoosh', 0.6); jobs.note('car'); }
   }
 }
-const SNAPS = { r: 'rival', h: 'husk', l: 'lancer', w: 'warden', a: 'ally', d: 'dart', g: 'gunship', m: 'mother' };
+const SNAPS = { b: 'bomber', s: 'splitter', t: 'tiny', n: 'nurse', k: 'knight', e: 'eye', j: 'jumper', r: 'rival', h: 'husk', l: 'lancer', w: 'warden', a: 'ally', d: 'dart', g: 'gunship', m: 'mother' };
 const SHIPS = ['dart', 'gunship', 'mother'];
 // Star Battle, City War and Universe Jump: the same room and the same friends, other rules.
 function startGame(k) {
@@ -484,17 +489,22 @@ function startGame(k) {
   arcade.start(k); buildPowers(); resize();
 }
 const gameMark = () => { if (S.game !== 'stars') return arcade.target(); if (space.gate) return space.gate.root.position; let b = null, d = 1e9; for (const m of mobs.values()) { const q = m.pos.distanceTo(me.pos); if (q < d) { d = q; b = m.pos; } } return b; };
+// Everything that counts towards your level, whichever mode it happens in.
+function tally(m) {
+  if (m.t === 'mdie' && m.by === id) { const o = mobs.get(m.id); rank.s.kill = (rank.s.kill || 0) + 1; if (o?.cut) rank.count('sword'); if (o?.high) rank.count('air'); rank.xp({ warden: 25, rival: 25, mother: 40, copycat: 25, gunship: 6 }[m.k] || 2); rank.check(); quest.chained(); }
+  else if (m.t === 'task' && m.s === 'won') { rank.count('task'); rank.xp(40); } else if (m.t === 'clear') rank.xp(25); else if (m.t === 'cash' && m.n >= 200) rank.count('rich', m.n, true); else if (m.t === 'mom' && m.s === 'in' && m.id === id) rank.count('mom'); else if (m.t === 'quip' && m.k === 'join' && m.by === id) rank.count('pal'); else if (m.t === 'win' && m.crew === S.crew) { rank.count('versus'); rank.xp(100); } else if (m.t === 'bout' && m.s === 'won') rank.xp(60);
+}
 function on(m) {
-  if (town.hear(m)) return;
+  tally(m); if (quest.hear(m)) return; if (town.hear(m)) return;
   if (S.game && arcade.hear(m)) return;
   switch (m.t) {
     case 'nojoin': { const s = ws; ws = null; s.close(); $('#msg').textContent = m.why; return; }
     case 'welcome': {
       if (Waiting.on) Waiting.hide();
-      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; S.game = m.game || ''; if (!S.game) story.enter(); me.max = me.hp = m.max || HEROES[pick].hp * LIFE; S.bout = null; town.enter(m);
+      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; S.game = m.game || ''; if (m.quest !== undefined) quest.enter(m.quest); else if (!S.game) story.enter(); S.best = S.game && [S.game, +store.get('best.' + S.game, 0) || 0]; if (S.game) { rank.s.games = { ...rank.s.games, [S.game]: 1 }; rank.check(); } me.max = me.hp = m.max || HEROES[pick].hp * LIFE; S.bout = null; town.enter(m);
       S.gagT = 35; S.idle = 0; voice = new Voice(send, pick, $('#change').checked, { loud: +$('#pals').value, lost: k => note(`Voice cannot reach ${people.get(k)?.name || 'a friend'}. One of you is on a network that blocks calls. Try other Wi-Fi or mobile data.`) }); syncCars(m.cars); $('#lobby').hidden = true; $('#phone').hidden = true; S.phone = false; $('#hud').append($('#cam')); $('#hud').hidden = false; document.documentElement.style.setProperty('--hero', heroColor(pick)); buildPowers();
       $('#mcode').textContent = m.kind === 'solo' ? '(solo)' : m.code; $('#invite-row').hidden = m.kind === 'solo'; $('#switch').hidden = m.kind === 'solo' || !!S.game || (m.versus && m.kind === 'world');
-      if (S.game) startGame(S.game); else if (S.run) { story.end(); beginRun(); } else caption(snd.announce('enter'), 4); if (m.kind === 'friends') note('City code ' + m.code + (touch ? (m.kind === 'friends' && $('#code').value.trim().toUpperCase() !== m.code ? '. Tap Invite to send it.' : '.') : '. Press Tab to copy the invite link.')); note(touch ? 'The menu shows what every button does.' : 'Tab shows all controls. V says something heroic.');
+      if (S.game) startGame(S.game); else if (S.run) { story.end(); beginRun(); } else if (!quest.on) welcome(m); if (m.kind === 'friends') note('City code ' + m.code + (touch ? (m.kind === 'friends' && $('#code').value.trim().toUpperCase() !== m.code ? '. Tap Invite to send it.' : '.') : '. Press Tab to copy the invite link.')); if (S.game || (!S.run && !quest.on)) note(touch ? 'The menu shows what every button does.' : 'Tab shows all controls.');
       lock(); return;
     }
     case 'roster': {
@@ -521,10 +531,10 @@ function on(m) {
         o.tgt.set(a[2], a[3], a[4]); o.tyaw = a[5]; o.hp = a[6]; o.max = a[7]; o.slow = a[8]; o.tpitch = a[10]; o.sur = a[11] || 0; if (o.kind === 'warden' || o.kind === 'rival' || o.kind === 'mother') S.boss = o;
       }
       for (const [k, o] of mobs) if (!seen.has(k)) { o.dispose(); mobs.delete(k); }
-      S.c = m.c; S.left = m.left; S.next = m.next; S.sc = m.sc; S.du = m.du; S.g = m.g; return;
+      S.c = m.c; S.left = m.left; S.next = m.next; S.sc = m.sc; S.du = m.du; S.g = m.g; if (quest.on && m.q) quest.v = m.q; return;
     }
     case 'bye': { ropes.get(m.id)?.removeFromParent(); ropes.delete(m.id); const p = people.get(m.id); p?.model?.dispose(); if (p) space?.drop(p); people.delete(m.id); voice?.drop(m.id); return; }
-    case 'wave': S.rift = m.rift; S.wave = m.n; S.waveT = t; if (m.realm !== S.realm) { S.realm = m.realm; if (!story.phase) world.setRealm(m.realm); realmCard(); } caption(snd.announce(m.boss ? 'boss' : 'wave'), 4); return;
+    case 'wave': S.rift = m.rift; S.wave = m.n; S.waveT = t; if (m.realm !== S.realm) { S.realm = m.realm; if (!story.phase) world.setRealm(m.realm); realmCard(); } if (m.e >= 0) { const E = EVENTS[m.e]; snd.announce('wave'); caption(E.d, 5, E.n); } else caption(snd.announce(m.boss ? 'boss' : 'wave'), 4); return;
     case 'clear': S.rift = null; caption(snd.announce('clear'), 3.5); if (S.run) { const c = (S.run.type === 'two' ? SEASON2 : CHAPTERS)[S.run.i]; if (c.waves && ++S.run.done >= c.waves) finishRun(); } else story.waveCleared(m.n); return;
     case 'cupwin': finishRun(); return;
     case 'rwarn': { const o = mobs.get(m.id), h = HEROES[m.hero]; if (!o) return; o.castT = 1.5; comic.cutin(m.hero, h.r.n); fx.warn(V(...m.at), 10, 1.5); snd.as(m.hero, h.bark.r); bubble(m.id, h.bark.r); snd.play('ult', 0.6); return; }
@@ -538,7 +548,7 @@ function on(m) {
       if (m.by === id) { snd.play('hit', 0.6); number(p, m.d); cross(); } return;
     }
     case 'mdie': {
-      const o = mobs.get(m.id), p = V(...m.p), big = m.k === 'warden'; p.y += big ? 4 : 1.2; fx.burst(p, m.k === 'lancer' ? '#c8f04a' : m.k === 'ally' ? '#4fd0ff' : '#ff6a3a', big ? 250 : 34, big ? 20 : 9, big ? 0.8 : 0.35, big ? 2 : 0.7); if (big) { fx.boom(p, 14, '#ff6a3a'); fx.shake = 1.3; if (!S.game) caption(snd.announce('bossdown', 5) || '', 4); }
+      const o = mobs.get(m.id), p = V(...m.p), big = m.k === 'warden'; p.y += big ? 4 : 1.2; fx.burst(p, { lancer: '#c8f04a', ally: '#4fd0ff', bomber: '#ffc21a', splitter: '#c66bff', nurse: '#4dff9a', knight: '#6fb4ff', jumper: '#2affc8' }[m.k] || '#ff6a3a', big ? 250 : 34, big ? 20 : 9, big ? 0.8 : 0.35, big ? 2 : 0.7); if (big) { fx.boom(p, 14, '#ff6a3a'); fx.shake = 1.3; if (!S.game) caption(snd.announce('bossdown', 5) || '', 4); }
       for (let i = 0; i < (big ? 24 : 5); i++) { const v = V((Math.random() - 0.5) * 12, 4 + Math.random() * 7, (Math.random() - 0.5) * 12), q = p.clone(), s = (big ? 0.5 : 0.17) * (0.5 + Math.random()); fx.mesh('rock', fx.stone, 1.4, (n, k, dt) => { v.y -= 24 * dt; q.addScaledVector(v, dt); if (q.y < s) { q.y = s; v.multiplyScalar(0.5); v.y = Math.abs(v.y); } n.position.copy(q); n.rotation.x += v.z * dt; n.rotation.z += v.x * dt; n.scale.setScalar(Math.max(0.001, s * Math.min(1, (1 - k) * 4))); }, true); }
       snd.play(big ? 'boom' : 'shatter', hear(p)); o?.dispose(); mobs.delete(m.id); if (m.by === id) { streak(); if (o?.cut) jobs.note('sword'); if (o?.high) jobs.note('air'); pair.killed(); } return;
     }
@@ -570,7 +580,7 @@ function on(m) {
     }
   }
 }
-function streak() { S.streak = t - S.streakT < 6 ? S.streak + 1 : 1; S.streakT = t; const k = { 3: 'streak3', 6: 'streak6', 10: 'streak10' }[S.streak]; if (k) caption(snd.announce(k), 1.8); if (S.streak === 7) gag('streak'); }
+function streak() { S.streak = t - S.streakT < 6 ? S.streak + 1 : 1; S.streakT = t; const k = { 3: 'streak3', 6: 'streak6', 10: 'streak10' }[S.streak]; rank.count('streak', S.streak, true); if (k) caption(snd.announce(k), 1.8); if (S.streak === 7) gag('streak'); }
 
 // ---------- Interface ----------
 let capT = 0, mt = 0;
@@ -590,7 +600,7 @@ function drawMap() {
   if (space?.on) { space.radar($('#map').getContext('2d'), t); return; }
   const x = $('#map').getContext('2d'), k = 0.95; x.save(); x.fillStyle = '#0a1a20'; x.fillRect(0, 0, 190, 190); x.translate(95, 95); x.rotate(me.cy); x.scale(k, k); x.translate(-me.pos.x, -me.pos.z); x.drawImage(mapImg, -250, -250, 500, 500);
   const dot = (p, c, r) => { x.fillStyle = c; x.beginPath(); x.arc(p.x, p.z, r, 0, 7); x.fill(); };
-  for (const c of cars.values()) if (!c.driver) dot(c.pos, '#6f8e93', 1.6); if (S.game) arcade.map(dot, x); town.map(dot); for (const m of mobs.values()) dot(m.pos, m.kind === 'ally' ? '#4fd0ff' : '#ff5d3c', m.kind === 'warden' ? 7 : 3); for (const p of people.values()) if (p.id !== id && p.pos) dot(p.pos, CREWS[p.crew].color, 4);
+  for (const c of cars.values()) if (!c.driver) dot(c.pos, '#6f8e93', 1.6); if (S.game) arcade.map(dot, x); if (quest.on) quest.map(dot); else town.map(dot); for (const m of mobs.values()) dot(m.pos, m.kind === 'ally' ? '#4fd0ff' : '#ff5d3c', m.kind === 'warden' ? 7 : 3); for (const p of people.values()) if (p.id !== id && p.pos) dot(p.pos, CREWS[p.crew].color, 4);
   if (S.rift) { x.strokeStyle = '#ffb02e'; x.lineWidth = 2; x.beginPath(); x.arc(S.rift.x, S.rift.z, 8 + Math.sin(t * 5) * 2, 0, 7); x.stroke(); }
   x.restore(); x.fillStyle = '#f1ead9'; x.beginPath(); x.moveTo(95, 87); x.lineTo(100, 101); x.lineTo(95, 98); x.lineTo(90, 101); x.fill();
 }
@@ -601,14 +611,14 @@ function hud(dt) {
   S.hurt = Math.max(0, (S.hurt || 0) - dt * 2); $('#hurt').style.opacity = Math.max(S.hurt * 0.6, f < 0.3 ? 0.25 : 0);
   const pw = $('#powers').children; ['q', 'e', 'r'].forEach((k, i) => { const v = k === 'r' ? me.ult / 100 : 1 - me.cd[k] / kit(k).cd; pw[i].firstChild.style.transform = `scaleY(${v})`; pw[i].classList.toggle('off', v < 1); pw[i].classList.toggle('ready', k === 'r' && v >= 1); });
   if (me.ult >= 100 && !S.ultSaid) { S.ultSaid = true; const l = snd.announce('ult', 25); if (l) caption(l, 2); }
-  put($('#where'), S.game ? arcade.where() : town.where(REALMS[world.realm])); put($('#goal'), S.game ? arcade.goal() : runGoal() ? runGoal() : story.objective ? (touch ? story.objective.replace('Hold Z', 'Hold the button') : story.objective) : S.c ? town.goal() : S.left > 0 ? `Rift ${S.wave || ''}: ${S.left} left` : S.rift ? 'A rift is opening' : S.room.versus && [...people.values()].some(p => p.id !== id && p.crew !== S.crew) ? 'Find your rival' : S.next ? `Next rift in ${S.next}` : '');
-  put($('#score'), ''); if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)), ...(S.du ? [el('small', 'First to ' + S.du)] : [])); else if (S.bout) $('#score').replaceChildren(el('span', 'You ' + S.bout[0]), el('span', (S.run?.type === 'two' ? other() : HEROES[ladder()[S.run?.i]]?.name || 'Rival') + ' ' + S.bout[1]), el('small', 'Best of three'));
+  put($('#where'), quest.on ? quest.where() : S.game ? arcade.where() : town.where(REALMS[world.realm])); put($('#goal'), quest.on ? quest.goal() : S.game ? arcade.goal() : runGoal() ? runGoal() : story.objective ? (touch ? story.objective.replace('Hold Z', 'Hold the button') : story.objective) : S.c ? town.goal() : S.left > 0 ? `Rift ${S.wave || ''}: ${S.left} left` : S.rift ? 'A rift is opening' : S.room.versus && [...people.values()].some(p => p.id !== id && p.crew !== S.crew) ? 'Find your rival' : S.next ? `Next rift in ${S.next}` : '');
+  if (quest.on) { const n = quest.lives(), b = $('#score'), k = 'q' + n; if (b.dataset.k !== k) { b.dataset.k = k; b.replaceChildren(...Array.from({ length: n }, () => el('i', undefined, 'heart'))); if (n) b.setAttribute('aria-label', n + ' lives'); } } else if (!S.sc && !S.bout) { put($('#score'), ''); $('#score').dataset.k = ''; } if (quest.on) { } else if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)), ...(S.du ? [el('small', 'First to ' + S.du)] : [])); else if (S.bout) $('#score').replaceChildren(el('span', 'You ' + S.bout[0]), el('span', (S.run?.type === 'two' ? other() : HEROES[ladder()[S.run?.i]]?.name || 'Rival') + ' ' + S.bout[1]), el('small', 'Best of three'));
   $('#boss').hidden = !S.boss; if (S.boss) put($('#boss b'), S.game === 'ink' ? 'The Copycat' : S.boss.kind === 'rival' ? (S.run?.type === 'two' ? other() : HEROES[S.boss.hero].name) : S.boss.kind === 'mother' ? 'Head Office' : S.game ? 'Siege Warden' : 'The Warden'); if (S.boss) $('#boss s').style.transform = `scaleX(${clamp(S.boss.hp / S.boss.max, 0, 1)})`;
-  $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.keep.value = S.game === 'ink' && !S.dead ? 1 : 0; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
+  $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game || quest.on; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.keep.value = S.game === 'ink' && !S.dead ? 1 : 0; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
   if (touch) thumbHud(); else put($('#prompt'), fallen() ? 'Hold Z to bring them back' : town.yielder ? 'G to take them on' : town.shop ? 'B to shop at ' + town.shop.n : me.car >= 0 ? (me.seat ? 'G to get off' : 'G to get out') : nearCar() ? (rideWith(nearCar()) ? 'G to ride with ' + rideWith(nearCar()) : 'G to drive') : !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Shift to swing' : ''); put($('#mic'), (voice?.on ? 'Mic on' : 'Mic off') + (touch ? '' : ' (T)')); $('#mic').classList.toggle('on', !!voice?.on); $('#talk').hidden = S.room.kind === 'solo';
   { const L = $('#lock'), o = space?.on && !S.dead && space.lock; L.hidden = !o; if (o) { const v = tmp.copy(o.pos).project(camera), s = clamp(o.rad * innerHeight / (o.pos.distanceTo(camera.position) * 1.1), 22, innerHeight * 0.6); L.style.left = (v.x + 1) * 50 + '%'; L.style.top = (1 - v.y) * 50 + '%'; L.style.width = L.style.height = s + 'px'; L.style.margin = -s / 2 + 'px'; } }
-  const least = touch ? (innerHeight > innerWidth ? 27 : 25) : 17, pin = (mk, T, up) => { if (T) { const d = up ? tmp2.copy(T).distanceTo(me.pos) : Math.hypot(T.x - me.pos.x, T.z - me.pos.z), v = tmp.set(T.x, T.y + 1, T.z).project(camera), behind = v.z > 1; mk.hidden = d < (up ? 4 : 22); let x = behind ? -v.x : v.x; const side = T.say ? (innerWidth < 600 ? 0.58 : 0.84) : 0.92; x = behind ? (Math.sign(x) || 1) * side : clamp(x, -side, side); mk.style.left = (x + 1) * 50 + '%'; mk.style.top = clamp((1 - (behind ? 0 : v.y)) * 50, least, 78) + '%'; put(mk, (T.say ? T.say + ', ' : '') + Math.round(d) + ' m' + (T.say ? ' away' : '')); } else mk.hidden = true; }, job = !S.game && !story.target && town.target;
-  pin($('#mark'), S.game ? (arcade.warp.busy ? null : gameMark()) : story.target || runTarget() || job || (S.rift && { x: S.rift.x, y: 11, z: S.rift.z }), S.game ? S.game !== 'war' : story.target || falls || lights.length || job); pin($('#mark2'), S.game ? null : town.hidden || jobs.target, true);
+  const least = touch ? (innerHeight > innerWidth ? 27 : 25) : 17, pin = (mk, T, up) => { if (T) { const d = up ? tmp2.copy(T).distanceTo(me.pos) : Math.hypot(T.x - me.pos.x, T.z - me.pos.z), v = tmp.set(T.x, T.y + 1, T.z).project(camera), behind = v.z > 1; mk.hidden = d < (up ? 4 : 22); let x = behind ? -v.x : v.x; const side = T.say ? (innerWidth < 600 ? 0.58 : 0.84) : 0.92; x = behind ? (Math.sign(x) || 1) * side : clamp(x, -side, side); mk.style.left = (x + 1) * 50 + '%'; mk.style.top = clamp((1 - (behind ? 0 : v.y)) * 50, least, 78) + '%'; put(mk, (T.say ? T.say + ', ' : '') + Math.round(d) + ' m' + (T.say ? ' away' : '')); } else mk.hidden = true; }, job = quest.on ? quest.target : !S.game && !story.target && town.target;
+  pin($('#mark'), S.game ? (arcade.warp.busy ? null : gameMark()) : story.target || runTarget() || job || (S.rift && { x: S.rift.x, y: 11, z: S.rift.z }), S.game ? S.game !== 'war' : story.target || falls || lights.length || job); pin($('#mark2'), S.game || quest.on ? null : town.hidden || jobs.target, true);
 }
 // What the button at the bottom does depends on where you stand.
 let ctx = '';
@@ -629,17 +639,17 @@ thumbs({
   },
   release: k => { if (k === 'fire') mouse.fire = false; if (k === 'jump') keys.delete('Space'); if (k === 'swing') keys.delete('ShiftLeft'); if (k === 'ctx') keys.delete('KeyZ'); },
 });
-// Lobby panels, one at a time on a small screen.
-function tab(k) { $('#lobby').dataset.tab = k; document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); }
+// Lobby: one thing at a time. data-in says which tabs a panel belongs to.
+function tab(k) { $('#lobby').dataset.tab = k; document.querySelectorAll('#lobby [data-in]').forEach(e => { e.hidden = !e.dataset.in.split(' ').includes(k); }); if (rank) { if (k === 'badges') rank.draw($('#badges')); if (k === 'play') { quest.pick = undefined; quest.draw($('#road')); } } document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k)); }
 document.querySelectorAll('#tabs button').forEach(b => { b.onclick = () => tab(b.dataset.tab); }); tab('play');
-function setTouch(on) { touch = on; document.body.classList.toggle('touch', on); if (on) { $('#lobby').append($('#msg')); $('#play').prepend($('#games')); } else { $('#play').append($('#msg')); $('#lobby').append($('#games')); if (S.playing) lock(); } }
+function setTouch(on) { touch = on; document.body.classList.toggle('touch', on); if (on) $('#play').append($('#games')); else { $('#lobby').append($('#games')); if (S.playing) lock(); } }
 if (touch) setTouch(true);
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touch) setTouch(true); }, true);
 $('#menubtn').onclick = () => menu(true); $('#chatbtn').onclick = () => openChat(false); $('#sayline').onclick = () => { menu(false); shout(); }; $('#cheer').onclick = () => { menu(false); keys.add('KeyX'); setTimeout(() => keys.delete('KeyX'), 2200); }; $('#say').addEventListener('blur', () => { if (touch && S.chat) closeChat(false); });
 function drawPeople() { $('#people').replaceChildren(...[...people.values()].filter(p => p.name).sort((a, b) => b.score - a.score).map(p => { const r = el('tr'), c = el('td', CREWS[p.crew].name); c.style.color = CREWS[p.crew].color; r.append(el('td', p.name + (p.id === id ? ' (you)' : '') + (p.mic ? ', mic on' : '')), c, el('td', p.score), el('td', p.kills), el('td', p.deaths)); return r; })); }
 function crewUI() { document.querySelectorAll('.crews').forEach((box, n) => { if (!box.children.length) CREWS.forEach((c, i) => { const l = el('label'), r = el('input'); r.type = 'radio'; r.name = 'crew' + n; r.onchange = () => { S.crew = i; if (S.playing) send({ t: 'me', crew: i }); crewUI(); }; const s = el('span', c.name); s.style.setProperty('--c', c.color); l.append(r, s); box.append(l); }); [...box.querySelectorAll('input')].forEach((r, i) => { r.checked = i === S.crew; }); }); }
 function shopping() { if (S.menu || S.comic || S.film || !town.enterShop()) return; S.menu = 'shop'; pauseSolo(); mouse.fire = false; keys.clear(); document.exitPointerLock?.(); }
-function menu(on) { $('#shop').hidden = true; if (!S.playing || S.menu === on || (on && (S.comic || S.film))) return; S.menu = on; pauseSolo(); $('#menu').hidden = !on; mouse.fire = false; keys.clear(); if (on) { document.exitPointerLock?.(); drawPeople(); } else lock(); }
+function menu(on) { $('#shop').hidden = true; if (!S.playing || S.menu === on || (on && (S.comic || S.film))) return; S.menu = on; pauseSolo(); $('#menu').hidden = !on; mouse.fire = false; keys.clear(); if (on) { document.exitPointerLock?.(); drawPeople(); } else lock(); if (!on && S.back) { const f = S.back; S.back = null; f(); } }
 function lock() { if (!touch && S.playing && !S.menu && !S.dead && !S.chat && !S.phone && !S.comic && !S.film) { const r = $('#view').requestPointerLock?.(); r?.catch?.(() => {}); } }
 async function toggleMic() { if (!voice || S.room.kind === 'solo') return; try { send({ t: 'me', mic: await voice.toggle() }); snd.play('ui'); } catch (e) { note(e.name === 'NotAllowedError' ? 'The browser blocked the microphone. Open the game in Chrome or Edge and choose Allow.' : e.name === 'NotFoundError' ? 'No microphone was found.' : e.message); } }
 let camBusy = false;
@@ -674,7 +684,7 @@ addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.pho
 $('#view').addEventListener('mousedown', e => { if (!S.playing || S.menu || S.phone || S.dead || !$('#choice').hidden) return; lock(); if (e.button === 0) mouse.fire = true; if (e.button === 2) { if (S.game === 'ink') pen.begin(); else slash(); } });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2 && !pen.hand) pen.end(); }); $('#view').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.playing && !S.chat && !S.dead && !S.menu && !S.phone && !S.comic && !S.film && !story.busy) menu(true); });
-$('#suspect').onclick = () => town.suspect(); document.querySelectorAll('[name=rule]').forEach(r => { r.onchange = () => { $('#rulesay').hidden = $('[name=rule]:checked').value !== 'traitor'; }; }); $('#phonebtn').onclick = () => phone(true); $('#cambtn').onclick = $('#camgo').onclick = toggleCam; $('#phoneclose').onclick = () => phone(false); $('#realm').onchange = e => { world.setRealm(+e.target.value); };
+$('#suspect').onclick = () => town.suspect(); { const SAY = { missions: 'Play the missions together, one after another.', coop: 'Roam the free city on the same side.', versus: 'Hero against hero, crew against crew.', traitor: 'One of you is secretly on the other side.' }, f = () => { const k = $('[name=rule]:checked').value; put($('#rulesay'), SAY[k]); $('#crew-pick').hidden = k !== 'versus'; }; document.querySelectorAll('[name=rule]').forEach(r => { r.onchange = f; }); f(); } $('#phonebtn').onclick = () => phone(true); $('#cambtn').onclick = $('#camgo').onclick = toggleCam; $('#phoneclose').onclick = () => phone(false); $('#realm').onchange = e => { world.setRealm(+e.target.value); };
 $('#resume').onclick = () => menu(false); $('#leave').onclick = () => { leave(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }; $('#again').onclick = () => send({ t: 'respawn' }); $('#mic').onclick = toggleMic; $('#camtoggle').onclick = toggleCam;
 $('#invite').onclick = $('#invitebtn').onclick = async () => { const u = location.origin + location.pathname + '?room=' + S.room.code; if (touch && navigator.share) { try { await navigator.share({ title: 'VOLTHAVEN', text: 'Join my city in Volthaven. Code: ' + S.room.code, url: u }); } catch { } return; } note('Invite link copied. City code ' + S.room.code + '.'); try { await navigator.clipboard.writeText(u); put($('#invite'), 'Link copied'); } catch { put($('#invite'), u); } setTimeout(() => put($('#invite'), 'Copy invite link'), 5000); };
 $('#vol').value = snd.vol; $('#vol').oninput = e => { snd.setVolume(+e.target.value); store.set('vol', e.target.value); };
@@ -687,6 +697,7 @@ $('#change').checked = store.get('herovoice', '0') === '1'; $('#change').onchang
 document.querySelectorAll('.booth').forEach(b => { b.onclick = async () => { const was = b.textContent; b.disabled = true; try { await booth(pick, s => put(b, s)); } catch (e) { put(b, e.name === 'NotAllowedError' ? 'Allow the microphone first' : e.name === 'NotFoundError' ? 'No microphone found' : 'Could not record'); await new Promise(r => setTimeout(r, 2500)); } put(b, was); b.disabled = false; }; });
 $('#storygo').onclick = () => { store.set('hero', pick); const [a, b] = $('#chapter').value.split(':'); startRun(a === '2' ? 'two' : 'story', +b); }; $('#cupgo').onclick = () => startRun('cup', progress.cup); $('#origin').onclick = async () => { snd.start(); if (await film(INTRO(pick))) await page(ORIGINS[pick], { title: HEROES[pick].name + ': origin', last: 'Close' }); };
 function drawModes() {
+  if (rank) { $('#chip').replaceChildren(rank.chip()); tab($('#lobby').dataset.tab || 'play'); }
   const part = (label, list, n) => { const g = el('optgroup'); g.label = label; g.append(...list.map((c, i) => { const o = el('option', `${i + 1}. ${c.name}`); o.value = n + ':' + i; return o; })); return g; };
   $('#chapter').replaceChildren(part('Season two: Horizon', SEASON2, 2), part('Season one: The Returns Department', CHAPTERS, 1)); $('#chapter').value = store.get('season', '2') === '1' ? '1:' + progress.ch : '2:' + progress.two; put($('#cupnow'), 'Round ' + (progress.cup + 1) + ' of 6');
 }
@@ -719,7 +730,7 @@ if (ALONE) { // files only: say so instead of offering buttons that cannot work
   $('.t4').append(el('p', 'This version plays solo: the story, the cup and the free city. Playing with friends needs a game server.'));
 }
 $('#play').onsubmit = e => { e.preventDefault(); join($('#code').value ? 'join' : 'world'); };
-if ($('#code').value) { tab('friends'); $('#msg').textContent = 'Your friend is waiting. Pick a hero, then press Join.'; }
+if ($('#code').value) { S.guest = true; tab('friends'); $('#msg').textContent = 'Your friend is waiting. Pick a hero, then press Join.'; }
 
 // Portraits are shot once, from the real models, in a tiny studio.
 const faces = (() => {
@@ -741,7 +752,7 @@ function showHero() {
 const stage = V(0, 0, 34);
 // Parked cars dress the street while nobody is playing on it.
 const parked = new THREE.Group(); [[-5.9, 27.5, 0.05], [6.1, 24, 0.33], [-6, 19.5, 0.62], [6, 16.5, 0.15], [6, 11, 0.95], [-5.9, 43, 0.45]].forEach(([x, z, c], i) => { const m = carMesh(c); m.position.set(x, 0, z); m.rotation.y = i % 2 ? Math.PI : 0; parked.add(m); }); scene.add(parked);
-showHero(); crewUI(); drawModes(); drawHome(); $('#camspot').append($('#cam'));
+showHero(); crewUI(); drawHome(); $('#camspot').append($('#cam'));
 
 const rift = new THREE.Group(); { const a = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), glowMat(col('#ff6a3a', 1.8), 0.75)), b = new THREE.Mesh(a.geometry, new THREE.MeshBasicMaterial({ color: 0x050303 })); a.scale.set(1.9, 7, 0.7); b.scale.set(1.2, 6, 0.75); rift.add(a, b); rift.position.y = 6; rift.visible = false; scene.add(rift); }
 
@@ -750,6 +761,23 @@ arcade = new Arcade({ pen, colour: k => heroColor(people.get(k)?.hero || pick), 
 // Whoever you are with, or the one you blush about until you choose. After a loss, nobody.
 const crush = () => { const d = story.d; if (d.who) return d.state === 'alive' ? { love: d.who, dating: 1 } : {}; let k = store.get('crush', ''); if (!PEOPLE[k]) { const all = Object.keys(PEOPLE); k = all[Math.floor(Math.random() * all.length)]; store.set('crush', k); } return { love: k }; };
 town = new Town({ beside: () => pair.on, city, pick: () => pick, scene, fx, snd, me, S, mobs, people, world, store, send, caption, bubble, feed, hit, nextTarget, card: (a, b) => realmCard(a, b), faces: () => faces, id: () => id, arcade: () => arcade, quiet: () => !!story.phase, close: () => menu(false) });
+
+rank = new Rank({ store, snd, playing: () => S.playing, perk: () => send({ t: 'perk' }) });
+{ const n = jobs.note.bind(jobs); jobs.note = (k, c) => { if (['swing', 'ult'].includes(k)) rank.count(k); n(k, c); }; }
+quest = new QuestPlay({ scene, fx, snd, me, S, mobs, people, send, caption, join, leave, small, rank, alone: ALONE, card: (a, b) => realmCard(a, b), arcade: () => arcade, camera, street: () => { S.back = null; if (S.menu === 'shop') menu(false); }, realm: i => { if (S.realm !== i) { S.realm = i; world.setRealm(i); } }, id: () => id, touch: () => touch, car: () => { let b = null, d = 1e9; for (const c of cars.values()) if (c.id < 4 && !c.driver) { const q = c.pos.distanceTo(me.pos); if (q < d) { d = q; b = c.pos; } } return b; },
+  hold: on => { S.comic = on; keys.clear(); mouse.fire = false; if (S.playing) pauseSolo(); if (on) document.exitPointerLock?.(); else lock(); }, shop: back => { S.back = back; if (town.visit()) { S.menu = 'shop'; pauseSolo(); document.exitPointerLock?.(); } else back(); } });
+drawModes(); if (S.guest) { tab('friends'); S.guest = false; }
+// The first minute in a new mode: what this place is, in three lines.
+const HELLO = {
+  solo: ['Free city', 'No end and no hurry. Fight, help, earn, spend.', ['A rift opens: walk to the marker and clear it.', 'Between rifts somebody needs a favour. It pays.', 'Yellow dots on the map are shops.']],
+  friends: ['Free city, together', 'Everybody is on the same side.', ['Clear each rift as a team.', 'Between rifts there is a job for all of you.', 'Kneel next to a fallen friend to bring them back.']],
+  versus: ['Versus', 'Hero against hero. Same health for everybody.', ['Take down the other crew.', 'First crew to reach the score wins.', 'You get a new city after every match.']],
+  traitor: ['Traitor', 'One of you is secretly on the other side.', ['Fight together, but watch each other.', 'The game tells the traitor, and only the traitor.', 'Find them before the clock runs out.']],
+};
+function welcome(m) {
+  const k = m.traitor ? 'traitor' : m.versus ? 'versus' : m.kind === 'solo' ? 'solo' : 'friends', [n, line, list] = HELLO[k]; if (store.get('hello.' + k)) { realmCard(n, REALMS[S.realm]); return; } store.set('hello.' + k, '1');
+  quest.open(box => { const w = el('div', undefined, 'words'), ul = el('ul'), foot = el('footer'), go = el('button', 'Go', 'go'); go.type = 'button'; go.onclick = () => quest.shut?.(); ul.append(...list.map(s => el('li', s))); foot.append(go); w.append(el('small', 'How this works'), el('h2', n), el('p', line, 'goal'), ul, foot); box.replaceChildren(el('i', undefined, 'bar'), w); }, () => quest.shut?.());
+}
 
 // ---------- Loop ----------
 let last = performance.now(), sendT = 0, flow = 1;
@@ -788,7 +816,7 @@ function tick(dt) {
       if (p.id === id || !p.pos || !p.model) continue; const k = 1 - Math.exp(-13 * dt), before = tmp.copy(p.pos); p.pos.lerp(p.tgt, k); p.spd = (p.spd || 0) * 0.85 + before.distanceTo(p.pos) / dt * 0.15; p.yaw = (p.yaw || 0) + Math.atan2(Math.sin(p.tyaw - (p.yaw || 0)), Math.cos(p.tyaw - (p.yaw || 0))) * k;
       const r = p.model.root; r.scale.setScalar(p.car >= 0 && cars.get(p.car)?.driver === p.id ? 0.68 : G); r.position.copy(p.pos); r.rotation.set(p.hp > 0 ? 0 : 1.45, p.yaw, 0, 'YXZ'); p.model.rig.detail(p.pos.distanceTo(camera.position)); p.model.update(dt, t, { anim: p.anim || 0, pitch: p.pitch || 0, speed: p.car >= 0 ? 0 : p.spd, arms: p.arms }); if (p.line || ropes.has(p.id)) { r.updateMatrixWorld(true); drawRope(p.id, p.hero, p.model, p.hp > 0 && p.anim & ANIM.LINE ? p.line : null); } voice?.volume(p.id, !S.room.versus || p.crew === S.crew, p.pos.distanceTo(me.pos)); const c = cars.get(p.car); if (c?.driver === p.id) { c.pos.copy(p.pos); c.yaw = p.yaw; } else if (c && c.riders.includes(p.id)) { const q = seatAt({ x: c.pos.x, z: c.pos.z, yaw: c.yaw }, c.riders.indexOf(p.id)); r.position.set(q.x, q.y, q.z); }
     }
-    for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); } town.step(dt, t);
+    for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); } town.step(dt, t); quest.step(dt, t);
     for (const c of cars.values()) { c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.yaw; c.mesh.userData.detail?.(c.pos.distanceTo(camera.position)); }
     rift.visible = !!S.rift; if (S.rift) { const g = Math.min(1, (t - (S.waveT ?? -9)) / 3); rift.position.set(S.rift.x, 6.5, S.rift.z); rift.rotation.y = t * 0.5; rift.scale.set(g * (1 + Math.sin(t * 13) * 0.05), Math.min(1, g * 2), g); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, q = 5 * Math.random(); fx.spark(S.rift.x + Math.cos(a) * q, Math.random() * 11, S.rift.z + Math.sin(a) * q, -Math.cos(a) * q, 1, -Math.sin(a) * q, '#ff7a3a', 0.4, 0.8); } }
     if ((sendT -= dt) < 0) { sendT = 1 / 15; send({ t: 'st', p: me.pos.toArray().map(v => Math.round(v * 100) / 100), y: me.yaw, h: me.pitch, a: me.anim, r: arms || undefined }); }
@@ -804,5 +832,5 @@ function tick(dt) {
   if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
   composer.render();
 }
-if (new URLSearchParams(location.search).has('debug')) window.game = { fx, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { fx, quest, rank, tab, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
 requestAnimationFrame(frame); dispatchEvent(new Event('volthaven')); Waiting.ready();

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room, connect } from '../public/src/rooms.js';
-import { PVP, toll, odds, pad, DUEL_HP, CLEAR } from '../public/src/duel.js';
+import { PVP, PAIR, even, toll, odds, pad, DUEL_HP, CLEAR } from '../public/src/duel.js';
 import { KIT } from '../public/src/powers.js';
 import { HEROES } from '../public/src/shared.js';
 import { table } from '../tools/duels.mjs';
@@ -30,9 +30,10 @@ test('two friends who both picked the same crew still get a fight, on even groun
   b.send({ t: 'me', crew: p(a).crew }); assert.notEqual(p(a).crew, p(b).crew, 'nobody can hide in the other crew');
 });
 test('the same blow costs every hero the same share, and an attacker drops the shield of a fresh start', () => {
-  const lost = h => { const { r, a, b, p, go } = match({ hero: 'vex' }, { hero: h }); go(0.2); const A = p(a), B = p(b); B.x = A.x; B.z = A.z + 5; a.send({ t: 'hit', w: 'p', id: b.id, d: 12, a: 'gun' }); assert.equal(B.hp, B.max, 'protected'); assert.ok(A.safeUntil <= r.time, 'no shooting from behind the shield'); r.time += 5; a.send({ t: 'hit', w: 'p', id: b.id, d: 12, a: 'gun' }); return (B.max - B.hp) / B.max; };
+  const lost = h => { const { r, a, b, p, go } = match({ hero: 'vex' }, { hero: h }); go(0.2); const A = p(a), B = p(b); B.x = A.x; B.z = A.z + 5; a.send({ t: 'hit', w: 'p', id: b.id, d: 12, a: 'gun' }); assert.equal(B.hp, B.max, 'protected'); assert.ok(A.safeUntil <= r.time, 'no shooting from behind the shield'); r.time += 5; a.send({ t: 'hit', w: 'p', id: b.id, d: 12, a: 'gun' }); return (B.max - B.hp) / B.max / even('vex', h); }; // apart from the small correction for the pairing
   const [x, y] = [lost('basalt'), lost('lumoth')]; assert.ok(x > 0.01 && Math.abs(x - y) < 1e-9);
 });
+test('no pairing is corrected by more than a quarter, and both directions cancel out', () => { for (const k in PAIR) { const [a, b] = k.split(' '); assert.ok(PAIR[k] > 0.75 && PAIR[k] < 1.25, k); assert.ok(Math.abs(even(a, b) * even(b, a) - 1) < 1e-9); } assert.equal(Object.keys(PAIR).length, 21); assert.equal(even('vex', 'vex'), 1); });
 test('you come back away from your rivals, and a takedown counts', () => {
   const { r, a, b, p, go } = match({}, {}); go(5); const A = p(a), B = p(b); for (let k = 0; k < 6; k++) { B.x = A.x; B.z = A.z; B.safeUntil = 0; r.hurt(B, 999, Object.assign(A, { duel: 1 })); assert.equal(B.hp, 0); r.time += 3; b.send({ t: 'respawn' }); assert.equal(B.hp, B.max); assert.ok(Math.hypot(A.x - B.x, A.z - B.z) > CLEAR, 'too close'); assert.ok(Number.isFinite(b.last('spawn').y)); }
   assert.equal(r.scores[A.crew], 6); B.safeUntil = 0; r.hurt(B, 999, A); assert.ok(a.last('win')); assert.equal(a.last('win').crew, A.crew); go(5.5); assert.deepEqual(r.scores, [0, 0, 0, 0]); assert.equal(B.hp, B.max, 'and off we go again'); assert.equal(A.kills, 0);

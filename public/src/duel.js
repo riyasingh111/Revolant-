@@ -13,6 +13,14 @@ export const PVP = {
   maelstrom: { k: 0.32, cap: 32, win: 8 }, furnace: { k: 0.439, cap: 31.6, win: 8 }, whitenight: { k: 0.13, cap: 19.6, win: 8 }, upheaval: { k: 0.136, cap: 18.5, win: 8 }, stasis: { k: 0.249, cap: 18, win: 8 }, landfall: { k: 0.291, cap: 34.7, win: 8 }, leviathan: { k: 0.295, cap: 36.2, win: 8 },
   other: { k: 0.2, cap: 10, win: 0.5 },
 };
+// Some powers happen to be the perfect answer to others. The first hero of a pair hits the second this much harder, and is hit back this much softer, until both win about as often.
+export const PAIR = {
+  'tidewire cinderjack': 0.995, 'tidewire lumoth': 0.991, 'tidewire basalt': 0.982, 'tidewire vex': 1.005, 'tidewire galewright': 0.948, 'tidewire manyfold': 1.153,
+  'cinderjack lumoth': 1.051, 'cinderjack basalt': 0.993, 'cinderjack vex': 1.034, 'cinderjack galewright': 0.958, 'cinderjack manyfold': 0.948,
+  'lumoth basalt': 1.087, 'lumoth vex': 1.051, 'lumoth galewright': 0.994, 'lumoth manyfold': 0.861, 'basalt vex': 0.972, 'basalt galewright': 1.034, 'basalt manyfold': 1.1,
+  'vex galewright': 0.979, 'vex manyfold': 1.086, 'galewright manyfold': 0.798,
+};
+export const even = (a, b) => PAIR[a + ' ' + b] ?? 1 / (PAIR[b + ' ' + a] ?? 1);
 export const BLOCK = 0.45, BACK = 22; // Bulwark lets this share through between heroes; Rewind gives back at most this percent
 
 export const rule = how => (Object.hasOwn(PVP, how) ? PVP[how] : PVP.other);
@@ -37,7 +45,7 @@ export class Duel {
     const rivals = used.filter(i => i !== want), least = rivals.length ? Math.min(...rivals.map(i => s[i])) : 0; if (s[want] <= least) return want;
     if (used.length === 1) return used[0] ? 0 : 1; return used.sort((a, b) => s[a] - s[b])[0];
   }
-  edge(a, b) { const s = this.sides(); return odds(s[a.crew], s[b.crew]); }
+  edge(a, b) { const s = this.sides(); return odds(s[a.crew], s[b.crew]) * even(a.hero, b.hero); }
   // Somewhere no rival is near or looking.
   spot(me) {
     const foes = [...this.r.players.values()].filter(p => p !== me && p.crew !== me.crew && p.hp > 0); let best = null, score = -1e9;

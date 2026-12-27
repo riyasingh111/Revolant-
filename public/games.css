@@ -13,7 +13,7 @@ body:not(.touch):has(#gamego:not([hidden])) #heroname { visibility: hidden; }
 
 /* ---- Touch menu: the games come first ---- */
 body.touch #lobby #play #games { order: -1; width: 100%; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-self: stretch; } body.touch #games > button { height: 78px; } body.touch #games > button span { left: 8px; bottom: 7px; right: 4px; } body.touch #games b { font-size: 17px; } body.touch #games small { display: none; } body.touch #gamego { padding: 12px; order: 1; } body.touch #gamego .row { grid-template-columns: 1fr 1fr; } body.touch #gamego .go { grid-column: 1 / -1; }
-body.touch #lobby:not([data-tab=play]) #games { display: none; }
+
 
 /* ---- Scoreboards ---- */
 #gamebar.stars { background: none; } #gamebar { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; padding: 5px 14px; background: rgba(8,10,13,.42); white-space: nowrap; font: 600 18px/1 var(--display); } .gaming #score { display: none; } .gaming #boss { top: 128px; }
