@@ -33,6 +33,7 @@ import { Arcade } from './arcade.js';
 import { Pen } from './pen.js';
 import { ROAD, SEATS, seatAt } from './road.js';
 import { Town } from './town.js';
+import { rule } from './duel.js';
 
 const $ = s => document.querySelector(s);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -70,7 +71,7 @@ composer.addPass(scenePass); composer.addPass(ink); composer.addPass(bloom); { c
 // Tone mapping and the final grade in one step: contrast, vignette, and colour that drains away in grief or near death.
 const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 }, keep: { value: 0 }, hurt: { value: 0 }, real: { value: 1 }, seed: { value: 0 }, sharp: { value: 0 }, src: { value: new THREE.Vector2() } }); {
   const f = grade.material.fragmentShader.replace('void main() {', 'uniform float sad,keep,hurt,real,seed,sharp;uniform vec2 src;vec4 tx(vec2 p){vec4 c=texture2D(tDiffuse,p);if(sharp<.01)return c;vec3 a=texture2D(tDiffuse,p+vec2(src.x,0.)).rgb,b=texture2D(tDiffuse,p-vec2(src.x,0.)).rgb,d=texture2D(tDiffuse,p+vec2(0.,src.y)).rgb,e=texture2D(tDiffuse,p-vec2(0.,src.y)).rgb;return vec4(clamp(c.rgb+(c.rgb*4.-a-b-d-e)*sharp,min(c.rgb,min(min(a,b),min(d,e))),max(c.rgb,max(max(a,b),max(d,e)))),c.a);}vec3 shade(vec2 p){vec4 px;').replace('texture2D( tDiffuse, vUv )', 'tx(p)').replaceAll('gl_FragColor', 'px');
-  grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.3,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.04,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
+  grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.5,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.1,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
 let town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
@@ -110,12 +111,12 @@ function targets() {
   if (S.room?.versus) for (const p of people.values()) if (p.id !== id && p.hp > 0 && p.crew !== S.crew && p.pos) a.push({ w: 'p', id: p.id, x: p.pos.x, y: p.pos.y, z: p.pos.z, h: 1.9, rad: 0.55 });
   return a;
 }
-function hit(o, d, k, how = 'power') { const b = o.w === 'm' && mobs.get(o.id); if (b) { if (how === 'sword') b.cut = true; if (how !== 'pair' && !me.ground && me.car < 0) b.high = true; } send({ t: 'hit', w: o.w, id: o.id, d, k: k.map(v => Math.round(clamp(v, -40, 40) * 10) / 10) }); me.ult = Math.min(100, me.ult + Math.min(d, 60) / 7 * (me.ulting > t ? 0.15 : 1) * (1 + 0.35 * town.has('ult'))); }
+function hit(o, d, k, how = 'power') { const b = o.w === 'm' && mobs.get(o.id); if (b) { if (how === 'sword') b.cut = true; if (how !== 'pair' && !me.ground && me.car < 0) b.high = true; } send({ t: 'hit', w: o.w, id: o.id, d, a: how, k: k.map(v => Math.round(clamp(v, -40, 40) * 10) / 10) }); const duel = o.w === 'p' || b?.kind === 'rival'; me.ult = Math.min(100, me.ult + (duel ? Math.min(d * rule(how).k, rule(how).cap / 2) * 0.8 : Math.min(d, 60) / 7) * (me.ulting > t ? 0.15 : 1) * (1 + 0.35 * town.has('ult'))); }
 const big = () => arcade?.mod.size || 1; // how many times your own size you are
-function area(p, r, d, k) { r *= Math.min(3, big()); for (const o of targets()) if (Math.hypot(o.x - p.x, o.z - p.z) < r + o.rad && o.y < p.y + r && o.y + o.h > p.y - 2.5) hit(o, d, k(o)); }
-function segment(a, b, r, d) {
+function area(p, r, d, k, how) { r *= Math.min(3, big()); for (const o of targets()) if (Math.hypot(o.x - p.x, o.z - p.z) < r + o.rad && o.y < p.y + r && o.y + o.h > p.y - 2.5) hit(o, d, k(o), how); }
+function segment(a, b, r, d, how) {
   const x = b.x - a.x, z = b.z - a.z, L = x * x + z * z || 1;
-  for (const o of targets()) { const k = clamp(((o.x - a.x) * x + (o.z - a.z) * z) / L, 0, 1); if (Math.hypot(a.x + x * k - o.x, a.z + z * k - o.z) < r + o.rad && Math.abs(o.y + o.h / 2 - a.y) < o.h / 2 + 2) hit(o, d, [0, 4, 0]); }
+  for (const o of targets()) { const k = clamp(((o.x - a.x) * x + (o.z - a.z) * z) / L, 0, 1); if (Math.hypot(a.x + x * k - o.x, a.z + z * k - o.z) < r + o.rad && Math.abs(o.y + o.h / 2 - a.y) < o.h / 2 + 2) hit(o, d, [0, 4, 0], how); }
 }
 const nearTargets = (p, r) => targets().some(o => Math.hypot(o.x - p.x, o.z - p.z) < r * big() + o.rad && p.y > o.y - 0.3 && p.y < o.y + o.h + 0.5);
 const comic = new Comic({ snd, hero: () => pick });
@@ -247,7 +248,7 @@ function aim(assist) {
     for (const e of targets()) {
       const dx = e.x - eye.x, dy = e.y + e.h * 0.55 - eye.y, dz = e.z - eye.z, L = Math.hypot(dx, dy, dz) || 1;
       const dot = (dx * -Math.sin(me.cy) + dz * -Math.cos(me.cy)) / (Math.hypot(dx, dz) || 1);
-      if (dot < 0.72 || L > 60 || L * (2 - dot) > score || rayCity(city, eye, { x: dx / L, y: dy / L, z: dz / L }, L) < L - 1.5) continue;
+      if (dot < (e.w === 'p' ? 0.93 : 0.72) || L > (e.w === 'p' ? 45 : 60) || L * (2 - dot) > score || rayCity(city, eye, { x: dx / L, y: dy / L, z: dz / L }, L) < L - 1.5) continue;
       score = L * (2 - dot); best = e;
     }
     if (best) { aimPt.set(best.x, best.y + best.h * 0.55, best.z); return best; }
@@ -256,7 +257,7 @@ function aim(assist) {
   if (h2 > 1e-4) for (const e of targets()) {
     const k = ((e.x - o.x) * aimDir.x + (e.z - o.z) * aimDir.z) / h2; if (k < skip || k > far) continue;
     const y = o.y + aimDir.y * k;
-    if (Math.hypot(o.x + aimDir.x * k - e.x, o.z + aimDir.z * k - e.z) < e.rad + 0.25 && y > e.y - 0.2 && y < e.y + e.h + 0.25) { far = k; best = { ...e, head: y > e.y + e.h * 0.76 }; }
+    if (Math.hypot(o.x + aimDir.x * k - e.x, o.z + aimDir.z * k - e.z) < e.rad + (e.w === 'p' ? 0.4 : 0.25) && y > e.y - 0.2 && y < e.y + e.h + 0.25) { far = k; best = { ...e, head: y > e.y + e.h * 0.76 }; }
   }
   aimPt.copy(o).addScaledVector(aimDir, far); return best;
 }
@@ -265,9 +266,9 @@ function shoot(assist) {
   if (me.cd.gun > 0) return;
   me.cd.gun = town.has('quick') ? 0.1 : 0.15; me.shootT = 0.35;
   const o = aim(assist), from = me.model.muzzle.getWorldPosition(V());
-  const twin = town.has('twin'); if (twin) { const q = V(Math.cos(me.cy) * 0.09, 0.03, -Math.sin(me.cy) * 0.09); fx.beam(from.clone().add(q), aimPt.clone().add(q), heroColor(pick)); from.sub(q); } fx.beam(from, aimPt.clone(), heroColor(pick)); fx.light(from, heroColor(pick), 14, 0.06); snd.play('shot', 0.8);
-  if (o) { const d = (o.head ? 19 : 12) * (twin ? 1.5 : 1); aimDir.copy(aimPt).sub(from).normalize(); hit(o, d, [aimDir.x * 2, 0.5, aimDir.z * 2]); } else fx.burst(aimPt, '#ffd9a0', 6, 4, 0.18, 0.3); me.miss = o ? 0 : (me.miss || 0) + 1; if (me.miss > 28 && mobs.size) { me.miss = 0; gag('miss', 0.8); }
-  if (town.has('boom') && (me.shots = (me.shots || 0) + 1) % 6 === 0) { const p = aimPt.clone(); fx.boom(p, 2.6, '#ff9a4a'); snd.play('boom', 0.3); area(p, 3.6, 30, q => [(q.x - p.x) * 3, 5, (q.z - p.z) * 3]); }
+  const twin = town.has('twin'); if (twin) { const q = V(Math.cos(me.cy) * 0.09, 0.03, -Math.sin(me.cy) * 0.09); fx.beam(from.clone().add(q), aimPt.clone().add(q), heroColor(pick)); from.sub(q); } fx.beam(from, aimPt.clone(), heroColor(pick)); fx.light(from, heroColor(pick), 14, 0.06); if (!TOON.value) { fx.puff(from.x, from.y, from.z, aimDir.x * 3, aimDir.y * 3 + 0.4, aimDir.z * 3, heroColor(pick), 0.34, 0.22, 1.1, 0.5); if (aimPt.distanceTo(from) < 100) fx.puff(aimPt.x, aimPt.y, aimPt.z, -aimDir.x * 1.4, 0.9, -aimDir.z * 1.4, heroColor(pick), 0.55, 0.7, 0.5, 0.45); } snd.play('shot', 0.8);
+  if (o) { const d = (o.head ? 19 : 12) * (twin ? 1.5 : 1); aimDir.copy(aimPt).sub(from).normalize(); hit(o, d, [aimDir.x * 2, 0.5, aimDir.z * 2], assist ? 'auto' : 'gun'); } else fx.burst(aimPt, '#ffd9a0', 6, 4, 0.18, 0.3); me.miss = o ? 0 : (me.miss || 0) + 1; if (me.miss > 28 && mobs.size) { me.miss = 0; gag('miss', 0.8); }
+  if (town.has('boom') && (me.shots = (me.shots || 0) + 1) % 6 === 0) { const p = aimPt.clone(); fx.boom(p, 2.6, '#ff9a4a'); snd.play('boom', 0.3); area(p, 3.6, 30, q => [(q.x - p.x) * 3, 5, (q.z - p.z) * 3], 'boom'); }
   me.pitch += 0.003;
   send({ t: 'fx', k: 'shot', o: from.toArray(), d: aimPt.toArray() });
 }
@@ -361,13 +362,13 @@ function stepMe(dt) {
     const h = collide(city, me.pos, 1.7);
     if (h) { const into = Math.abs(Math.sin(me.yaw) * h.nx + Math.cos(me.yaw) * h.nz); if (Math.abs(me.spd) * into > 9) { gag('crash', 0.7); snd.play('boom', 0.5); fx.shake = 0.5; fx.burst(tmp.copy(me.pos).setY(0.8), '#ffcf8a', 24, 8, 0.2, 0.5); } me.spd *= 1 - into * 0.8; }
     me.ram = (me.ram || 0) - dt;
-    if (Math.abs(me.spd) > 9 && me.ram < 0) { const n = me.ult; area(me.pos, 2.6, Math.min(90, Math.abs(me.spd) * 2.4), () => [me.vel.x * 0.7, 7, me.vel.z * 0.7]); if (me.ult !== n) { me.ram = 0.35; snd.play('hit'); fx.shake = 0.4; me.spd *= 0.86; } }
+    if (Math.abs(me.spd) > 9 && me.ram < 0) { const n = me.ult; area(me.pos, 2.6, Math.min(90, Math.abs(me.spd) * 2.4), () => [me.vel.x * 0.7, 7, me.vel.z * 0.7], 'ram'); if (me.ult !== n) { me.ram = 0.35; snd.play('hit'); fx.shake = 0.4; me.spd *= 0.86; } }
     if (c) { c.pos.copy(me.pos); c.yaw = me.yaw; }
     me.anim = ANIM.car; return;
   }
 
   const dir = busy ? V() : moveDir(), grip = keys.has('ShiftLeft') || B?.run, sprint = grip || pad.run, slow = me.slowT > 0 ? 0.35 : 1;
-  const top = (sprint ? 16 : 8.5) * HEROES[pick].speed * slow * mod.sp * (pad.size ? Math.min(1, pad.size * 1.3) : 1), flying = me.fly > 0;
+  const top = (sprint ? 16 : 8.5) * (S.room.versus ? 1 : HEROES[pick].speed) * slow * mod.sp * (pad.size ? Math.min(1, pad.size * 1.3) : 1), flying = me.fly > 0;
   if (flying) {
     const p = clamp(me.pitch + 0.1, -1.2, 1.2), v = tmp.set(dir.x * 23, dir.lengthSq() ? Math.sin(p) * 23 * (keys.has('KeyS') || pad.y > 0.3 ? -1 : 1) : 0, dir.z * 23); if (keys.has('Space')) v.y += 12;
     me.vel.lerp(v, 1 - Math.exp(-5 * dt));
@@ -490,7 +491,7 @@ function on(m) {
     case 'nojoin': { const s = ws; ws = null; s.close(); $('#msg').textContent = m.why; return; }
     case 'welcome': {
       if (Waiting.on) Waiting.hide();
-      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; S.game = m.game || ''; if (!S.game) story.enter(); me.max = me.hp = HEROES[pick].hp * LIFE; town.enter(m);
+      id = m.id; S.room = m; S.playing = true; S.streak = 0; S.rift = m.rift; me.pos.set(...m.at); me.vel.set(0, 0, 0); me.ult = 0; me.fly = 0; me.slam = false; me.hist = []; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.pitch = -0.08; me.cy = me.yaw = 0; S.realm = m.realm; world.setRealm(m.realm); S.wave = m.wave; S.game = m.game || ''; if (!S.game) story.enter(); me.max = me.hp = m.max || HEROES[pick].hp * LIFE; S.bout = null; town.enter(m);
       S.gagT = 35; S.idle = 0; voice = new Voice(send, pick, $('#change').checked, { loud: +$('#pals').value, lost: k => note(`Voice cannot reach ${people.get(k)?.name || 'a friend'}. One of you is on a network that blocks calls. Try other Wi-Fi or mobile data.`) }); syncCars(m.cars); $('#lobby').hidden = true; $('#phone').hidden = true; S.phone = false; $('#hud').append($('#cam')); $('#hud').hidden = false; document.documentElement.style.setProperty('--hero', heroColor(pick)); buildPowers();
       $('#mcode').textContent = m.kind === 'solo' ? '(solo)' : m.code; $('#invite-row').hidden = m.kind === 'solo'; $('#switch').hidden = m.kind === 'solo' || !!S.game || (m.versus && m.kind === 'world');
       if (S.game) startGame(S.game); else if (S.run) { story.end(); beginRun(); } else caption(snd.announce('enter'), 4); if (m.kind === 'friends') note('City code ' + m.code + (touch ? (m.kind === 'friends' && $('#code').value.trim().toUpperCase() !== m.code ? '. Tap Invite to send it.' : '.') : '. Press Tab to copy the invite link.')); note(touch ? 'The menu shows what every button does.' : 'Tab shows all controls. V says something heroic.');
@@ -520,7 +521,7 @@ function on(m) {
         o.tgt.set(a[2], a[3], a[4]); o.tyaw = a[5]; o.hp = a[6]; o.max = a[7]; o.slow = a[8]; o.tpitch = a[10]; o.sur = a[11] || 0; if (o.kind === 'warden' || o.kind === 'rival' || o.kind === 'mother') S.boss = o;
       }
       for (const [k, o] of mobs) if (!seen.has(k)) { o.dispose(); mobs.delete(k); }
-      S.c = m.c; S.left = m.left; S.next = m.next; S.sc = m.sc; S.g = m.g; return;
+      S.c = m.c; S.left = m.left; S.next = m.next; S.sc = m.sc; S.du = m.du; S.g = m.g; return;
     }
     case 'bye': { ropes.get(m.id)?.removeFromParent(); ropes.delete(m.id); const p = people.get(m.id); p?.model?.dispose(); if (p) space?.drop(p); people.delete(m.id); voice?.drop(m.id); return; }
     case 'wave': S.rift = m.rift; S.wave = m.n; S.waveT = t; if (m.realm !== S.realm) { S.realm = m.realm; if (!story.phase) world.setRealm(m.realm); realmCard(); } caption(snd.announce(m.boss ? 'boss' : 'wave'), 4); return;
@@ -529,7 +530,9 @@ function on(m) {
     case 'rwarn': { const o = mobs.get(m.id), h = HEROES[m.hero]; if (!o) return; o.castT = 1.5; comic.cutin(m.hero, h.r.n); fx.warn(V(...m.at), 10, 1.5); snd.as(m.hero, h.bark.r); bubble(m.id, h.bark.r); snd.play('ult', 0.6); return; }
     case 'rult': { const o = mobs.get(m.id); if (!o) return; const k = KIT[m.hero].r, p = V(...m.at), at = ['whitenight', 'upheaval', 'stasis', 'maelstrom', 'furnace', 'landfall'].includes(k) ? p : o.pos.clone(); powers[k](at, V(p.x - o.pos.x, 0, p.z - o.pos.z).normalize(), false, heroColor(m.hero)); if (k === 'leviathan') o.m.fold('leviathan', 2.8); fx.boom(p, 8, heroColor(m.hero)); fx.shake = 1; return; }
     case 'revive': { const p = people.get(m.id), b = people.get(m.by); feed(`${b?.name ?? 'A friend'} brought ${p?.name ?? 'someone'} back`); fx.ring(V(...m.at), 4, '#fff1cf', 0.9); fx.burst(V(...m.at), '#fff1cf', 50, 5, 0.3, 1.2, -2); snd.play('chime', hear(V(...m.at))); if (m.id === id) { S.dead = false; $('#dead').hidden = true; caption('You are not alone.', 2.5); lock(); } return; }
-    case 'win': caption(CREWS[m.crew].name + ' crew takes the city! ' + (snd.announce('win') || ''), 6); return;
+    case 'win': realmCard(m.crew === S.crew ? 'Victory' : 'Defeat', CREWS[m.crew].name + ' wins'); caption(m.crew === S.crew ? snd.announce('win') || 'That was yours!' : 'Next one is yours. New city in five seconds.', 5); return;
+    case 'duel': if (m.s === 'start') { S.rift = null; if (m.realm !== S.realm) { S.realm = m.realm; world.setRealm(m.realm); } realmCard('First to ' + m.goal, 'Fight!'); snd.play('horn', 0.6); caption('Same health for everyone. Attacking ends your shield.', 4); } else caption('Your rival left. The city keeps you busy until the next one.', 4); return;
+    case 'bout': { S.bout = m.b; const h = S.boss?.hero || S.run?.i !== undefined && ladder()[S.run.i]; if (m.s === 'up') realmCard('Round to you', m.b[0] + ' : ' + m.b[1]); else if (m.s === 'down') realmCard('Round to ' + (S.run?.type === 'two' ? other() : HEROES[h]?.name || 'your rival'), m.b[0] + ' : ' + m.b[1]); else if (m.s === 'lost') { realmCard('Two rounds lost', 'Rematch'); S.bout = [0, 0]; } else if (m.s === 'go') caption('Full health, both of you. Fight!', 2.5); return; }
     case 'mhit': {
       const o = mobs.get(m.id); if (!o) return; o.flash = 0.07; const p = tmp.copy(o.pos); p.y += o.h * 0.6; fx.burst(p, '#ffb27a', 5, 5, 0.2, 0.3);
       if (m.by === id) { snd.play('hit', 0.6); number(p, m.d); cross(); } return;
@@ -545,9 +548,9 @@ function on(m) {
       fx.mesh('ball', new THREE.MeshBasicMaterial({ color: col('#c8f04a', 2.4) }), m.fly, (n, k) => { n.position.lerpVectors(a, b, k); n.scale.set(0.2, 0.2, 0.2); fx.spark(n.position.x, n.position.y, n.position.z, 0, 0, 0, '#c8f04a', 0.3, 0.25); }); fx.after(m.fly, () => fx.burst(b, '#c8f04a', 12, 5, 0.25, 0.35)); return;
     }
     case 'slam': { const o = mobs.get(m.id), p = V(...m.at); if (o) o.act = 0; if (!S.metBoss && !S.game) { S.metBoss = true; gag('boss'); } fx.warn(p, m.r, m.fly); snd.play('horn', hear(p) * 0.4); fx.after(m.fly, () => { fx.boom(p, 6, '#ff4a22'); fx.ring(p, m.r + 2, '#ff8a4a'); snd.play('boom', hear(p)); fx.shake = Math.max(fx.shake, hear(p)); for (let i = 0; i < 10; i++) fx.spike(p.clone().add(V((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10)), 1.5 + Math.random() * 1.5, 0.6); }); return; }
-    case 'hurt': if (m.id === id) { snd.play('hurt'); S.hurt = 1; fx.shake = Math.max(fx.shake, 0.4); if (me.hp - m.d < me.max * 0.25 && me.hp - m.d > 0) { const l = snd.announce('low', 14); if (l) caption(l, 2); } } else { const p = people.get(m.id); if (p?.pos) { fx.burst(tmp.copy(p.pos).setY(p.pos.y + 1.2), '#ff8a6a', 8, 4, 0.2, 0.3); if (m.by === id) { number(tmp, m.d); cross(); snd.play('hit', 0.6); } } } return;
+    case 'hurt': if (m.id === id) { if (S.room.versus || S.run?.type === 'cup') me.ult = Math.min(100, me.ult + m.d / me.max * 40); snd.play('hurt'); S.hurt = 1; fx.shake = Math.max(fx.shake, 0.4); if (me.hp - m.d < me.max * 0.25 && me.hp - m.d > 0) { const l = snd.announce('low', 14); if (l) caption(l, 2); } } else { const p = people.get(m.id); if (p?.pos) { fx.burst(tmp.copy(p.pos).setY(p.pos.y + 1.2), '#ff8a6a', 8, 4, 0.2, 0.3); if (m.by === id) { number(tmp, m.d); cross(); snd.play('hit', 0.6); } } } return;
     case 'down': feed(`${people.get(m.id)?.name ?? 'Someone'} was taken down by ${m.by}`); if (space?.on) { const q = m.id === id ? me.pos : people.get(m.id)?.pos; if (q) space.blast(q.clone(), 'dart'); } if (m.id === id) { S.dead = true; S.streak = 0; me.car = -1; me.seat = 0; me.fly = 0; me.slam = false; $('#dead').hidden = false; caption(snd.announce('down'), 3); if (S.run?.type === 'cup') { const h = ladder()[S.run.i]; bubble([...mobs.keys()][0], RIVALS[h][2]); } setTimeout(() => S.dead && gag('death', 0.75), 1500); setTimeout(() => { if (S.dead) $('#again').focus(); }, 300); } else { const p = people.get(m.id); if (p?.pos) fx.boom(p.pos.clone(), 2.5, '#ff6a4a'); if (m.by === people.get(id)?.name) streak(); } return;
-    case 'spawn': me.pos.set(...m.at); me.vel.set(0, 0, 0); if (space?.on) space.home(m.at); me.hist = []; S.dead = false; $('#dead').hidden = true; if (S.run?.type === 'cup' || S.run?.type === 'two') me.pos.set(0, 0, 30); lock(); return;
+    case 'spawn': if (m.y !== undefined) { me.cy = me.yaw = m.y; me.pitch = -0.08; } if (m.fresh) { me.ult = 0; me.car = -1; me.seat = 0; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.line = null; me.fly = 0; people.get(id).kills = 0; } me.pos.set(...m.at); me.vel.set(0, 0, 0); if (space?.on) space.home(m.at); me.hist = []; S.dead = false; $('#dead').hidden = true; if (S.run?.type === 'cup' || S.run?.type === 'two') me.pos.set(0, 0, 30); lock(); return;
     case 'push': me.vel.x += m.k[0] || 0; me.vel.y += m.k[1] || 0; me.vel.z += m.k[2] || 0; me.ground = false; return;
     case 'cars': syncCars(m.cars); return;
     case 'road': { const [a, b] = ROAD[m.n % ROAD.length], say_ = (k, s) => { const p = people.get(k); if (!p || !S.playing) return; bubble(k, s); if (k === id || (p.pos && hear(p.pos) > 0.5)) snd.as(p.hero, s); }; say_(m.a, a); setTimeout(() => say_(m.b, b), 2300); return; }
@@ -562,7 +565,7 @@ function on(m) {
       else if (Object.hasOwn(powers, m.k) && o) {
         powers[m.k](o, d || V(0, 0, -1), false, heroColor(p.hero)); if (m.k === 'afterimage') p.model.slash(); const fo = { foldbear: ['bear', 0.9], foldheron: ['heron', 4], leviathan: ['leviathan', 2.8] }[m.k]; if (fo) p.model.fold(...fo);
         if (KIT[p.hero].r === m.k && hear(o) > 0.2) snd.bark(p.hero, HEROES[p.hero].bark.r);
-        if (m.k === 'stasis' && S.room.versus && p.crew !== S.crew && o.distanceTo(me.pos) < 18) me.slowT = 3;
+        if (m.k === 'stasis' && S.room.versus && p.crew !== S.crew && o.distanceTo(me.pos) < 18) me.slowT = 1.8;
       }
     }
   }
@@ -598,8 +601,8 @@ function hud(dt) {
   S.hurt = Math.max(0, (S.hurt || 0) - dt * 2); $('#hurt').style.opacity = Math.max(S.hurt * 0.6, f < 0.3 ? 0.25 : 0);
   const pw = $('#powers').children; ['q', 'e', 'r'].forEach((k, i) => { const v = k === 'r' ? me.ult / 100 : 1 - me.cd[k] / kit(k).cd; pw[i].firstChild.style.transform = `scaleY(${v})`; pw[i].classList.toggle('off', v < 1); pw[i].classList.toggle('ready', k === 'r' && v >= 1); });
   if (me.ult >= 100 && !S.ultSaid) { S.ultSaid = true; const l = snd.announce('ult', 25); if (l) caption(l, 2); }
-  put($('#where'), S.game ? arcade.where() : town.where(REALMS[world.realm])); put($('#goal'), S.game ? arcade.goal() : runGoal() ? runGoal() : story.objective ? (touch ? story.objective.replace('Hold Z', 'Hold the button') : story.objective) : S.c ? town.goal() : S.left > 0 ? `Rift ${S.wave || ''}: ${S.left} left` : S.rift ? 'A rift is opening' : S.next ? `Next rift in ${S.next}` : '');
-  put($('#score'), ''); if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)));
+  put($('#where'), S.game ? arcade.where() : town.where(REALMS[world.realm])); put($('#goal'), S.game ? arcade.goal() : runGoal() ? runGoal() : story.objective ? (touch ? story.objective.replace('Hold Z', 'Hold the button') : story.objective) : S.c ? town.goal() : S.left > 0 ? `Rift ${S.wave || ''}: ${S.left} left` : S.rift ? 'A rift is opening' : S.room.versus && [...people.values()].some(p => p.id !== id && p.crew !== S.crew) ? 'Find your rival' : S.next ? `Next rift in ${S.next}` : '');
+  put($('#score'), ''); if (S.sc) $('#score').replaceChildren(...S.sc.map((n, i) => { const b = el('span', CREWS[i].name + ' ' + n); b.style.color = CREWS[i].color; return b; }).filter((b, i) => S.sc[i] || [...people.values()].some(p => p.crew === i)), ...(S.du ? [el('small', 'First to ' + S.du)] : [])); else if (S.bout) $('#score').replaceChildren(el('span', 'You ' + S.bout[0]), el('span', (S.run?.type === 'two' ? other() : HEROES[ladder()[S.run?.i]]?.name || 'Rival') + ' ' + S.bout[1]), el('small', 'Best of three'));
   $('#boss').hidden = !S.boss; if (S.boss) put($('#boss b'), S.game === 'ink' ? 'The Copycat' : S.boss.kind === 'rival' ? (S.run?.type === 'two' ? other() : HEROES[S.boss.hero].name) : S.boss.kind === 'mother' ? 'Head Office' : S.game ? 'Siege Warden' : 'The Warden'); if (S.boss) $('#boss s').style.transform = `scaleX(${clamp(S.boss.hp / S.boss.max, 0, 1)})`;
   $('#phonebtn').classList.toggle('new', !!story.unread); $('#phonebtn').hidden = S.room.kind !== 'solo' || !!S.game; { const g = document.body.classList.contains('grief') ? 1 : S.dead ? 0.8 : f < 0.25 ? 0.4 : arcade.mod.gray; grade.uniforms.keep.value = S.game === 'ink' && !S.dead ? 1 : 0; grade.uniforms.sad.value += (g - grade.uniforms.sad.value) * Math.min(1, dt * 1.5); grade.uniforms.hurt.value = calm ? 0 : S.hurt; }
   if (touch) thumbHud(); else put($('#prompt'), fallen() ? 'Hold Z to bring them back' : town.yielder ? 'G to take them on' : town.shop ? 'B to shop at ' + town.shop.n : me.car >= 0 ? (me.seat ? 'G to get off' : 'G to get out') : nearCar() ? (rideWith(nearCar()) ? 'G to ride with ' + rideWith(nearCar()) : 'G to drive') : !me.ground && !me.line && me.swings < 8 && me.pos.y > 5 ? 'Hold Shift to swing' : ''); put($('#mic'), (voice?.on ? 'Mic on' : 'Mic off') + (touch ? '' : ' (T)')); $('#mic').classList.toggle('on', !!voice?.on); $('#talk').hidden = S.room.kind === 'solo';
@@ -786,7 +789,7 @@ function tick(dt) {
       const r = p.model.root; r.scale.setScalar(p.car >= 0 && cars.get(p.car)?.driver === p.id ? 0.68 : G); r.position.copy(p.pos); r.rotation.set(p.hp > 0 ? 0 : 1.45, p.yaw, 0, 'YXZ'); p.model.rig.detail(p.pos.distanceTo(camera.position)); p.model.update(dt, t, { anim: p.anim || 0, pitch: p.pitch || 0, speed: p.car >= 0 ? 0 : p.spd, arms: p.arms }); if (p.line || ropes.has(p.id)) { r.updateMatrixWorld(true); drawRope(p.id, p.hero, p.model, p.hp > 0 && p.anim & ANIM.LINE ? p.line : null); } voice?.volume(p.id, !S.room.versus || p.crew === S.crew, p.pos.distanceTo(me.pos)); const c = cars.get(p.car); if (c?.driver === p.id) { c.pos.copy(p.pos); c.yaw = p.yaw; } else if (c && c.riders.includes(p.id)) { const q = seatAt({ x: c.pos.x, z: c.pos.z, yaw: c.yaw }, c.riders.indexOf(p.id)); r.position.set(q.x, q.y, q.z); }
     }
     for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); } town.step(dt, t);
-    for (const c of cars.values()) { c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.yaw; }
+    for (const c of cars.values()) { c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.yaw; c.mesh.userData.detail?.(c.pos.distanceTo(camera.position)); }
     rift.visible = !!S.rift; if (S.rift) { const g = Math.min(1, (t - (S.waveT ?? -9)) / 3); rift.position.set(S.rift.x, 6.5, S.rift.z); rift.rotation.y = t * 0.5; rift.scale.set(g * (1 + Math.sin(t * 13) * 0.05), Math.min(1, g * 2), g); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, q = 5 * Math.random(); fx.spark(S.rift.x + Math.cos(a) * q, Math.random() * 11, S.rift.z + Math.sin(a) * q, -Math.cos(a) * q, 1, -Math.sin(a) * q, '#ff7a3a', 0.4, 0.8); } }
     if ((sendT -= dt) < 0) { sendT = 1 / 15; send({ t: 'st', p: me.pos.toArray().map(v => Math.round(v * 100) / 100), y: me.yaw, h: me.pitch, a: me.anim, r: arms || undefined }); }
     let heat = 0; for (const m of mobs.values()) { const d = m.pos.distanceTo(me.pos); if (d < 60 && m.kind !== 'ally') heat += m.kind === 'warden' ? 1 : 0.14; } if (S.room.versus && t - me.shootT < 0) heat += 0.3; snd.heat += (Math.min(1, heat) - snd.heat) * Math.min(1, dt * 0.8);
@@ -795,11 +798,11 @@ function tick(dt) {
     rift.visible = false; flow = 1; grade.uniforms.sad.value = grade.uniforms.hurt.value = 0; world.ambient(fx, stage); me.model.root.visible = true; me.model.root.position.copy(stage); me.model.root.rotation.set(0, Math.PI + 0.35 + Math.sin(t * 0.35) * 0.35, 0); me.model.setMood(faceOf(pick)); me.model.update(dt, t, { anim: 0, pitch: 0, speed: 0, arms: bodycam.live?.arms || POSE[pick] });
     camera.position.set(Math.sin(t * 0.22) * 0.3, 1.02, 38.1); camera.fov = !touch ? 34 : camera.aspect < 1 ? 56 : 38; if (touch) { const w = innerWidth, h = innerHeight; camera.aspect = w / h; if (w < h) camera.setViewOffset(w, h, 0, h * 0.2, w, h); else camera.setViewOffset(w, h, w * 0.23, h * 0.05, w, h); } camera.updateProjectionMatrix(); camera.lookAt(0, 0.86, 34); air.uniforms.lens.value = 0.5; air.uniforms.focus.value = 3.95; snd.heat = 0;
   }
-  fx.update(dt); if (!space?.on) world.update(dt, t, S.film && cinema.o ? cinema.o : S.playing ? me.pos : stage, S.playing ? [...mobs.values()].map(m => m.pos) : []);
+  fx.high = composer._height * composer._pixelRatio * 0.9; fx.update(dt); if (!space?.on) world.update(dt, t, S.film && cinema.o ? cinema.o : S.playing ? me.pos : stage, S.playing ? [...mobs.values()].map(m => m.pos) : []);
   if (S.film || !S.playing) { const l = fx.lights[0], q = S.film ? 3.2 : 8; l.color.set('#ffe0bd'); l.position.set(S.film ? -0.9 : -1.9, S.film ? 0.5 : 1.35, S.film ? 0.2 : -0.6).applyQuaternion(camera.quaternion).add(camera.position); l.intensity = q; } // a soft key light beside the lens
   if (small && S.playing && !S.film) { const sh = world.sun.shadow; sh.autoUpdate = false; sh.needsUpdate = (S.odd = !S.odd); } else world.sun.shadow.autoUpdate = true; // half the shadow work on phones
   if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
   composer.render();
 }
-if (new URLSearchParams(location.search).has('debug')) window.game = { town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { fx, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
 requestAnimationFrame(frame); dispatchEvent(new Event('volthaven')); Waiting.ready();

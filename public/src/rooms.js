@@ -3,8 +3,9 @@ import { makeCity, indexCity, collide, groundAt, streetSpot, HEROES, CREWS, LIFE
 import { RULES, FOES } from './games.js';
 import { SEATS, seatAt } from './road.js';
 import { Life, PAY } from './life.js';
+import { Duel, DUEL_HP, BLOCK, BACK, toll } from './duel.js';
 
-const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15, VERSUS_GOAL = 25; // KEEP: how long an empty friends' city waits, in ms
+const MAX_PLAYERS = 12, MAX_ROOMS = 150, KEEP = 5 * 60000, TICK = 1 / 15; // KEEP: how long an empty friends' city waits, in ms
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 const text = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
 const r2 = v => Math.round(v * 100) / 100;
@@ -24,7 +25,7 @@ export class Room {
   constructor(code, kind, versus, game = '') {
     Object.assign(this, { code, kind, versus, players: new Map(), mobs: new Map(), wave: 0, phase: 'calm', timer: 9, rift: null, time: 0, delayed: [], fields: [], scores: [0, 0, 0, 0], realm: 0, realm0: 0, talk: new Map(), joke: Math.floor(Math.random() * 500) });
     this.cars = game === 'stars' ? [] : city.cars.map(c => ({ ...c, driver: 0, riders: [] }));
-    this.game = game; this.rules = RULES[game]; this.city = city; this.quick = this.soft = 1; this.life = new Life(this); this.rules?.start(this);
+    this.game = game; this.rules = RULES[game]; this.city = city; this.quick = this.soft = 1; this.life = new Life(this); this.duel = new Duel(this); this.bout = [0, 0]; this.rules?.start(this);
   }
   all(m, except) {
     const s = JSON.stringify(m);
@@ -48,19 +49,15 @@ export class Room {
 
   hurt(p, d, by) {
     if (p.hp <= 0 || this.time < p.safeUntil) return;
-    d *= this.soft; if (this.time < p.shieldUntil) d *= 0.25;
+    d *= this.soft; if (this.time < p.shieldUntil) d *= by.duel ? BLOCK : 0.25;
     p.hp -= d; p.lastHurt = this.time;
     this.all({ t: 'hurt', id: p.id, d: Math.round(d), by: by.id ?? 0 });
     if (p.hp > 0 && p.hp < p.max * 0.35 && !by.ws) this.life.mom(p); if (p.hp > 0 || this.life.spared(p)) return;
     p.hp = 0; p.deaths++; if (p.car >= 0) { this.out(p); this.all({ t: 'cars', cars: this.cars }); }
-    this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this);
+    this.all({ t: 'down', id: p.id, by: by.name }); this.rules?.lost?.(this); if (this.cup) this.fall();
     if (by.ws) {
       by.kills++; by.score += 100;
-      if (this.versus && ++this.scores[by.crew] >= VERSUS_GOAL) {
-        this.all({ t: 'win', crew: by.crew });
-        this.scores = [0, 0, 0, 0];
-        for (const q of this.players.values()) q.kills = q.deaths = 0;
-      }
+      if (this.versus && this.duel.on && !this.duel.over) { by.hp = Math.min(by.max, by.hp + (by.max - by.hp) * 0.5); if (++this.scores[by.crew] >= this.duel.goal) this.duel.won(by.crew); }
     }
   }
 
@@ -77,6 +74,12 @@ export class Room {
     }
   }
 
+  // Hero against hero: a share of the other one's full health, whoever they are.
+  strike(me, o, how, d) { return toll(o.took ||= new Map(), me.id, how, d, this.time) / 100 * o.max; }
+  // The cup is best of three. Same health, same numbers. Later rivals are quicker, never thicker.
+  fall() { this.bout[1]++; const lost = this.bout[1] > 1; this.all({ t: 'bout', s: lost ? 'lost' : 'down', b: this.bout }); if (lost) this.bout = [0, 0]; }
+  square() { for (const m of this.mobs.values()) if (m.kind === 'rival') { Object.assign(m, { x: 0, y: 0, z: 4, vx: 0, vy: 0, vz: 0, hp: m.max, ult: 9, rush: 3, cd: 1.5, casting: 0 }); m.took?.clear(); } this.delayed = []; this.fields = []; this.all({ t: 'bout', s: 'go', b: this.bout }); }
+
   // Skyline Cup: one rival hero who dashes, shoots, slashes and telegraphs an ultimate.
   stepRival(m, dt) {
     const p = (m.prey && this.alive().find(q => q.id === m.prey)) || this.alive()[0]; let mx = 0, mz = 0;
@@ -85,22 +88,23 @@ export class Room {
     else {
       const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d; m.yaw = Math.atan2(-dx, -dz);
       m.ult -= sdt; m.cd -= sdt; m.rush -= sdt; m.turn -= sdt; if (m.turn < 0) { m.turn = 1 + Math.random() * 1.6; m.side *= -1; if (m.y < 0.1 && Math.random() < 0.45) m.vy = 12; }
-      if (m.casting > 0) { m.casting -= sdt; if (m.casting <= 0) { this.all({ t: 'rult', id: m.id, hero: m.hero, at: [r2(m.cx), 0, r2(m.cz)] }); for (const q of this.alive()) if (Math.hypot(q.x - m.cx, q.z - m.cz) < 10 && q.y < 5) this.hurt(q, 38, { name: m.alias || HEROES[m.hero].name }); } }
+      if (m.casting > 0) { m.casting -= sdt; if (m.casting <= 0) { this.all({ t: 'rult', id: m.id, hero: m.hero, at: [r2(m.cx), 0, r2(m.cz)] }); for (const q of this.alive()) if (Math.hypot(q.x - m.cx, q.z - m.cz) < 10 && q.y < 5) this.hurt(q, q.max * 0.34, { name: m.alias || HEROES[m.hero].name }); } }
       else if (m.ult < 0) { m.ult = 13; m.casting = 1.5; m.cx = p.x; m.cz = p.z; this.all({ t: 'rwarn', id: m.id, hero: m.hero, at: [r2(p.x), 0, r2(p.z)] }); }
-      else if (m.rush < 0) { mx = nx * 2.1; mz = nz * 2.1; if (d < 2.6) { m.rush = 3 + Math.random() * 1.5; if (Math.abs(p.y - m.y) < 2.5) { this.all({ t: 'swing', id: m.id }); this.hurt(p, 15, { name: m.alias || HEROES[m.hero].name }); } } else if (m.rush < -1.6) m.rush = 2.5; }
+      else if (m.rush < 0) { mx = nx * 2.1; mz = nz * 2.1; if (d < 2.6) { m.rush = 3 + Math.random() * 1.5; if (Math.abs(p.y - m.y) < 2.5) { this.all({ t: 'swing', id: m.id }); this.hurt(p, p.max * 0.08, { name: m.alias || HEROES[m.hero].name }); } } else if (m.rush < -1.6) m.rush = 2.5; }
       else { const pull = d > 13 ? 1 : d < 7 ? -0.8 : 0; mx = nx * pull - nz * m.side * 0.8; mz = nz * pull + nx * m.side * 0.8;
-        if (m.cd < 0 && d < 34) { m.cd = 0.85; const to = { x: p.x, y: p.y + 1, z: p.z }, fly = 0.22 + d / 70; this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly }); this.later(fly, () => { for (const q of this.alive()) if (Math.hypot(q.x - to.x, q.y + 1 - to.y, q.z - to.z) < 1.5) this.hurt(q, 9, { name: m.alias || HEROES[m.hero].name }); }); } }
+        if (m.cd < 0 && d < 34) { m.cd = 0.95 - 0.07 * (this.rung || 0); const to = { x: p.x, y: p.y + 1, z: p.z }, fly = 0.22 + d / 70; this.all({ t: 'shot', id: m.id, to: [r2(to.x), r2(to.y), r2(to.z)], fly }); this.later(fly, () => { for (const q of this.alive()) if (Math.hypot(q.x - to.x, q.y + 1 - to.y, q.z - to.z) < 1.5) this.hurt(q, q.max * 0.045, { name: m.alias || HEROES[m.hero].name }); }); } }
     }
     const drag = Math.exp(-5 * dt), v = MOBS.rival.speed * slow; m.vx *= drag; m.vz *= drag; m.x += (mx * v + m.vx * 0.5) * dt; m.z += (mz * v + m.vz * 0.5) * dt;
     if (collide(city, m, 0.6) && p && p.y > m.y + 2) m.vy = 13; const g = groundAt(city, m.x, m.z, m.y); m.vy -= 28 * dt; m.y += m.vy * dt; if (m.y <= g) { m.y = g; m.vy = 0; }
   }
 
   director(dt) {
-    if (this.cup) {
-      if (this.phase === 'calm' && (this.timer -= dt) <= 0) { this.phase = 'fight'; this.spawn('rival', 0, 4); const m = [...this.mobs.values()][0]; m.hero = this.cup; m.hp = m.max = 380 + this.rung * 95; m.ult = 8; m.rush = 3; m.turn = 1; }
-      else if (this.phase === 'fight' && !this.mobs.size) { this.phase = 'done'; this.all({ t: 'cupwin' }); }
+    if (this.cup) { const live0 = [...this.players.values()][0];
+      if (this.phase === 'calm' && (this.timer -= dt) <= 0) { this.phase = 'fight'; this.spawn('rival', 0, 4); const m = [...this.mobs.values()][0]; m.hero = this.cup; m.hp = m.max = live0?.max || DUEL_HP; m.ult = 9; m.rush = 3; m.turn = 1; }
+      else if (this.phase === 'fight' && !this.mobs.size) { this.bout[0]++; if (this.bout[0] > 1) { this.phase = 'done'; this.all({ t: 'bout', s: 'won', b: this.bout }); this.all({ t: 'cupwin' }); } else { this.phase = 'calm'; this.timer = 4; if (live0?.hp > 0) live0.hp = live0.max; this.all({ t: 'bout', s: 'up', b: this.bout }); } }
       return;
     }
+    if (this.versus && this.duel.step()) return;
     this.timer -= dt;
     const live = this.alive();
     if (this.phase === 'calm' && this.timer <= 0 && live.length) {
@@ -216,7 +220,7 @@ export class Room {
       m: [...this.mobs.values()].map(m => [m.id, m.kind[0], r2(m.x), r2(m.y), r2(m.z), r2(m.yaw), Math.ceil(m.hp), Math.ceil(m.max), m.slow ? 1 : 0, m.hero, m.pitch === undefined ? undefined : r2(m.pitch), m.pal ? 3 : m.yield ? 2 : m.waver ? 1 : 0]),
       left: this.phase === 'fight' ? this.foes() : -1, c: this.life.view(),
       next: this.phase === 'calm' ? Math.max(0, Math.ceil(this.timer)) : 0,
-      sc: this.versus ? this.scores : undefined, g: this.rules?.view(this),
+      sc: this.versus ? this.scores : undefined, du: this.versus && this.duel.on ? this.duel.goal : undefined, g: this.rules?.view(this),
     });
   }
   roster() {
@@ -279,15 +283,12 @@ export function connect(ws) {
       if (r.players.size >= (r.kind === 'solo' ? 1 : MAX_PLAYERS)) return send({ t: 'nojoin', why: 'That city is full.' });
       const hero = Object.hasOwn(HEROES, m.hero) ? m.hero : 'tidewire';
       let crew = Math.floor(num(m.crew, 0, CREWS.length - 1));
-      if (r.versus && r.kind === 'world') { // even out crews in public matches
-        const c = [0, 0]; for (const p of r.players.values()) if (p.crew < 2) c[p.crew]++;
-        crew = c[0] <= c[1] ? 0 : 1;
-      }
+      if (r.versus) crew = r.kind === 'world' ? (n => (n[0] <= n[1] ? 0 : 1))(r.duel.sides()) : r.duel.crew(crew); // two friends who both picked Amber still get a fight
       const s = r.rules ? r.rules.spawn(r) : r.rift ? beside(r.rift) : { x: 0, z: 30 };
       room = r;
-      me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: HEROES[hero].hp * LIFE, hp: HEROES[hero].hp * LIFE, x: s.x, y: s.y || 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + (r.versus ? 4 : 6), lastHurt: -9, next: 0, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
-      r.life.arrive(me, m); r.players.set(me.id, me);
-      send({ t: 'welcome', id: me.id, code: r.code, kind: r.kind, versus: r.versus, game: r.game, goal: VERSUS_GOAL, cars: r.cars, wave: r.wave, rift: r.rift, realm: r.realm, at: [me.x, me.y, me.z], twist: r.life.twist, traitor: !!r.life.tr }); r.life.gear(me);
+      me = { id: nextId++, ws, name: text(m.name, 16) || 'Rookie', hero, crew, max: r.versus ? DUEL_HP : HEROES[hero].hp * LIFE, hp: r.versus ? DUEL_HP : HEROES[hero].hp * LIFE, x: s.x, y: s.y || 0, z: s.z, yaw: 0, pitch: 0, a: 0, car: -1, arms: 0, kills: 0, deaths: 0, score: 0, shieldUntil: 0, safeUntil: r.time + (r.versus ? 4 : 6), lastHurt: -9, next: 0, hist: [], histT: 0, budget: 4000, cds: {}, fit: 0, mic: false };
+      if (r.versus && r.duel.on) Object.assign(me, (({ x, z }) => ({ x, z }))(r.duel.spot(me))); r.life.arrive(me, m); r.players.set(me.id, me);
+      send({ t: 'welcome', id: me.id, code: r.code, kind: r.kind, versus: r.versus, game: r.game, goal: r.duel.goal, max: me.max, cars: r.cars, wave: r.wave, rift: r.rift, realm: r.realm, at: [me.x, me.y, me.z], twist: r.life.twist, traitor: !!r.life.tr }); r.life.gear(me);
       r.roster();
       r.all({ t: 'note', s: me.name + ' entered Volthaven' }, me.id);
       return;
@@ -314,19 +315,19 @@ export function connect(ws) {
         const k = Array.isArray(m.k) ? m.k.map(v => num(v, -40, 40)) : [0, 0, 0];
         const o = m.w === 'p' ? room.players.get(m.id) : room.mobs.get(m.id);
         if (!o || o === me || o.kind === 'ally' || Math.hypot(o.x - me.x, o.z - me.z) > (room.game === 'stars' ? 460 : 130)) return;
-        me.budget -= d;
+        me.budget -= d; const how = text(m.a, 12); if (room.versus) me.safeUntil = Math.min(me.safeUntil, room.time); // the shield of a fresh start ends when you attack
         if (m.w === 'p') {
-          const sly = room.life.tr?.who; if (sly && o.hp > 0 && room.time >= o.safeUntil) { room.hurt(o, d * 0.6 * LIFE, { name: me.id === sly ? 'somebody you trust' : me.name }); if (o.hp <= 0) room.life.felled(o, me); if (o.ws.readyState === 1) o.ws.send(JSON.stringify({ t: 'push', k })); return; }
+          const sly = room.life.tr?.who; if (sly && o.hp > 0 && room.time >= o.safeUntil) { room.hurt(o, room.strike(me, o, how, d), { duel: 1, name: me.id === sly ? 'somebody you trust' : me.name }); if (o.hp <= 0) room.life.felled(o, me); if (o.ws.readyState === 1) o.ws.send(JSON.stringify({ t: 'push', k })); return; }
           if (!room.versus || o.crew === me.crew || o.hp <= 0 || room.time < o.safeUntil) return;
-          room.hurt(o, d * 0.6 * LIFE, me); // duels between players last as long as before
+          me.duel = 1; room.hurt(o, room.strike(me, o, how, d) * room.duel.edge(me, o), me);
           if (o.ws.readyState === 1) o.ws.send(JSON.stringify({ t: 'push', k }));
-        } else room.hitMob(me, o, d, k[0] || 0, k[1] || 0, k[2] || 0);
+        } else room.hitMob(me, o, o.kind === 'rival' ? room.strike(me, o, how, d) : d, k[0] || 0, k[1] || 0, k[2] || 0);
         return;
       }
       case 'fx': {
         if (me.hp <= 0) return;
         if (m.k === 'bulwark' && cool('bulwark', 9)) me.shieldUntil = room.time + 4;
-        if (m.k === 'rewind' && cool('rewind', 9)) me.hp = Math.max(me.hp, me.hist[0] || me.hp);
+        if (m.k === 'rewind' && cool('rewind', 9)) me.hp = Math.max(me.hp, Math.min(me.hist[0] || me.hp, room.versus || room.cup ? me.hp + me.max * BACK / 100 : 1e9));
         if (m.k === 'stasis' && cool('stasis', 12) && Array.isArray(m.o)) room.fields.push({ x: num(m.o[0], -250, 250), z: num(m.o[2], -250, 250), r: 18, until: room.time + 5 });
         const vec = v => (Array.isArray(v) ? v.slice(0, 3).map(x => r2(num(x, -600, 600))) : undefined);
         room.all({ t: 'fx', id: me.id, k: text(m.k, 12), o: vec(m.o), d: vec(m.d), n: num(m.n, 0, 9) }, me.id);
@@ -341,9 +342,9 @@ export function connect(ws) {
       }
       case 'respawn': {
         if (me.hp > 0 || !cool('respawn', 2)) return;
-        const s = room.rules ? room.rules.spawn(room) : streetSpot(Math.random);
+        const s = room.rules ? room.rules.spawn(room) : room.versus ? room.duel.spot(me) : room.cup ? { x: 0, z: 30 } : streetSpot(Math.random);
         Object.assign(me, { hp: me.max, x: s.x, y: s.y || 0, z: s.z, safeUntil: room.time + (room.versus ? 3 : 5), hist: [] });
-        send({ t: 'spawn', at: [me.x, me.y, me.z] }); room.later(1.2, () => room.players.has(me.id) && room.life.mom(me));
+        send({ t: 'spawn', at: [me.x, me.y, me.z], y: s.yaw }); if (room.cup) { room.square(); me.safeUntil = room.time + 2; } room.later(1.2, () => room.players.has(me.id) && room.life.mom(me));
         return;
       }
       case 'buy': room.life.buy(me, m.k); return;
@@ -375,7 +376,7 @@ export function connect(ws) {
         return;
       }
       case 'me': {
-        if (m.crew !== undefined && !(room.versus && room.kind === 'world')) me.crew = Math.floor(num(m.crew, 0, CREWS.length - 1));
+        if (m.crew !== undefined && !(room.versus && room.kind === 'world')) { const want = Math.floor(num(m.crew, 0, CREWS.length - 1)); me.crew = room.versus ? room.duel.crew(want, me) : want; }
         if (Array.isArray(m.fit) && m.fit.length === 3) me.fit = m.fit.map(v => r2(num(v, 0.8, 1.25)));
         if (m.mic !== undefined) me.mic = !!m.mic;
         room.roster();

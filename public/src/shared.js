@@ -153,13 +153,19 @@ export function makeCity(seed = 7717) {
     if (r() < 0.5) cars.push({ id: i, x: line + side * 6, z: along, yaw: side > 0 ? 0 : Math.PI, c: r() });
     else cars.push({ id: i, x: along, z: line + side * 6, yaw: side > 0 ? Math.PI / 2 : -Math.PI / 2, c: r() });
   }
-  return { buildings, parks, cars };
+  // Parked cars along the kerb. Their own dice, so the rest of the city stays as it was.
+  const q = rng(seed + 5), parked = [], clear = (x, z) => cars.every(c => Math.hypot(c.x - x, c.z - z) > 9) && [[9.6, 14], [-9.6, -74], [129.6, 46], [-129.6, 46]].every(s => Math.hypot(s[0] - x, s[1] - z) > 9);
+  for (let i = 1; i < n; i++) for (let j = 0; j < n; j++) for (const v of [0, 1]) for (const s of [-1, 1]) for (const k of [-11, -5, 6.5, 12.5]) {
+    if (q() < 0.79) continue; const line = i * PITCH - HALF + s * 6.75, along = -HALF + PITCH * (j + 0.5) + k + (q() - 0.5) * 0.7, x = v ? along : line, z = v ? line : along;
+    if (clear(x, z)) parked.push({ x, z, hx: v ? 2.25 : 0.92, hz: v ? 0.92 : 2.25, h: 1.4, yaw: v ? (s > 0 ? Math.PI / 2 : -Math.PI / 2) : s > 0 ? 0 : Math.PI, c: q() });
+  }
+  return { buildings, parks, cars, parked };
 }
 
 // Spatial index so collision only looks at nearby buildings.
 export function indexCity(city) {
   const cell = new Map();
-  for (const b of city.buildings) {
+  for (const b of city.parked ? [...city.buildings, ...city.parked] : city.buildings) {
     const k = Math.floor((b.x + HALF) / PITCH) + ',' + Math.floor((b.z + HALF) / PITCH);
     (cell.get(k) || cell.set(k, []).get(k)).push(b);
   }

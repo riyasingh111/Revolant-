@@ -7,9 +7,9 @@ import { glowMat, shell, col } from './fx.js';
 const v3 = a => (a.isVector3 ? a.clone() : new THREE.Vector3(...a));
 const rand = (r, p, y = 0) => { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * r; return new THREE.Vector3(p.x + Math.cos(a) * q, p.y + y, p.z + Math.sin(a) * q); };
 
-export function makePowers({ fx, snd, city, area, segment, nearTargets, nextTarget, hear }) {
+export function makePowers({ fx, snd, city, area: spread, segment: cut, nearTargets, nextTarget, hear }) {
   const shake = (p, k) => { fx.shake = Math.max(fx.shake, k * hear(p)); };
-  const P = {
+  const make = (area, segment) => ({
     // Tidewire
     undertow(o, d, mine, c) {
       snd.play('water', hear(o));
@@ -45,7 +45,7 @@ export function makePowers({ fx, snd, city, area, segment, nearTargets, nextTarg
     furnace(o, d, mine, c) {
       snd.play('ult', hear(o)); fx.warn(o, 13, 1.2);
       for (let i = 0; i < 15; i++) fx.after(0.6 + i * 0.2, () => {
-        const e = rand(12, o), s = e.clone().add(new THREE.Vector3(-14, 46, 9));
+        const t = i % 3 === 1 && nextTarget(o, 15, new Set()), e = t ? rand(2.5, new THREE.Vector3(t.x, o.y, t.z)) : rand(12, o), s = e.clone().add(new THREE.Vector3(-14, 46, 9));
         fx.mesh('rock', new THREE.MeshBasicMaterial({ color: col(c, 2.4) }), 0.55, (m, k) => { m.position.lerpVectors(s, e, k); m.scale.setScalar(0.8); const p = m.position; for (let j = 0; j < 3; j++) fx.spark(p.x, p.y, p.z, 0, 1, 0, j ? c : '#ffe0a0', 0.8, 0.5); });
         fx.after(0.55, () => { fx.boom(e, 4.2, c); snd.play('boom', hear(e) * 0.7); shake(e, 0.5); if (mine) area(e, 5, 50, t => [(t.x - e.x) * 2, 8, (t.z - e.z) * 2]); });
       });
@@ -87,7 +87,7 @@ export function makePowers({ fx, snd, city, area, segment, nearTargets, nextTarg
       snd.play('ult', hear(o)); snd.play('stone', hear(o)); shake(o, 1.3);
       for (let r = 1; r < 6; r++) fx.after(r * 0.09, () => { const n = r * 5; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r; fx.spike(new THREE.Vector3(o.x + Math.cos(a) * r * 3.2, o.y, o.z + Math.sin(a) * r * 3.2), 2 + r * 0.7 * Math.random() + r * 0.3, 0.8, 1.6); } });
       fx.ring(o, 20, c, 0.8); fx.light(o, c, 200, 0.7);
-      if (mine) area(o, 18, 135, t => [(t.x - o.x) * 0.8, 17, (t.z - o.z) * 0.8]);
+      fx.warn(o, 18, 0.5); if (mine) fx.after(0.5, () => area(o, 18, 135, t => [(t.x - o.x) * 0.8, 17, (t.z - o.z) * 0.8])); // the stones need a moment, and so do you
     },
     // Echo Vex: d is where the blink ends
     afterimage(o, d, mine, c) {
@@ -130,7 +130,9 @@ export function makePowers({ fx, snd, city, area, segment, nearTargets, nextTarg
       snd.play('ult', hear(o)); snd.play('paper', hear(o)); shake(o, 1); const f = new THREE.Vector3(d.x, 0, d.z).normalize();
       for (let i = 0; i < 4; i++) fx.after(0.5 + i * 0.55, () => { const p = v3(o).addScaledVector(f, 5 + i * 3.6); snd.play('boom', hear(p)); shake(p, 0.8); fx.ring(p, 12, c, 0.6); paper(p, 30); fx.burst(p, c, 60, 14, 0.45, 0.8); if (mine) area(p, 9, 74, t => [f.x * 6, 12, f.z * 6]); });
     },
-  };
+  });
+  // Every power signs its damage, so that the rules know what hit whom.
+  const P = {}; for (const k of Object.keys(make())) P[k] = (...a) => make((p, r, d, f) => spread(p, r, d, f, k), (x, y, r, d) => cut(x, y, r, d, k))[k](...a);
   function paper(o, n) { for (let i = 0; i < n; i++) { const p = rand(1.5, o, 0.5 + Math.random() * 2), v = new THREE.Vector3((Math.random() - 0.5) * 13, 2 + Math.random() * 7, (Math.random() - 0.5) * 13), s = 0.12 + Math.random() * 0.3; fx.mesh('sheet', i % 4 ? fx.paper : fx.paper2, 1.5, (m, k, dt) => { v.multiplyScalar(1 - dt * 1.7); v.y -= 4 * dt; p.addScaledVector(v, dt); if (p.y < 0.05) p.y = 0.05; m.position.copy(p); m.rotation.set(k * 13 + i, k * 9, i); m.scale.setScalar(Math.max(0.001, s * Math.min(1, (1 - k) * 3))); }, true); } }
   return P;
 }

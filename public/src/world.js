@@ -3,6 +3,7 @@ import { PITCH, HALF, rng } from './shared.js';
 import { GLSL, RELIEF, PHOTO, TINT } from './surface.js';
 import { crown, trunk, crowd } from './street.js';
 import { walker } from './flesh.js';
+import { dressStreets } from './dress.js';
 export { carMesh } from './street.js';
 
 export const NOISE = `
@@ -11,7 +12,7 @@ uniform sampler2D uNoise;
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(uNoise,(i+f+.5)/256.).r;}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}`;
 
-export const SUN = new THREE.Vector3(-0.72, 0.3, -0.62).normalize();
+export const SUN = new THREE.Vector3(-0.72, 0.42, -0.62).normalize();
 
 // Shared by the ground and buildings so realms can snow on them, bleach them or crack them open.
 // Random grid read by vn() above. The graphics card blends neighbours for free, so this replaces a lot of arithmetic per pixel.
@@ -21,7 +22,7 @@ const uNoise = (() => { const R = rng(4711), t = new THREE.DataTexture(Uint8Arra
 const RU = { uNoise, uSnow: { value: 0 }, uPale: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 }, uWet: { value: 1 }, uRelief: RELIEF, uPhoto: PHOTO };
 const WET = [1, 0.35, 0.5, 0, 0, 1, 0, 1];
 const REALM = [
-  { sky: [1, 0, 0, 0], fog: 0x4c4a4e, den: 0.0042, sun: 0xffb27a, si: 4.2, a: 0x7f9bb4, b: 0x2e2824, hi: 0.35, u: [0, 0, 0] },
+  { sky: [1, 0, 0, 0], fog: 0x59606e, den: 0.0036, sun: 0xffbd86, si: 5.2, a: 0x8fb4e0, b: 0x3a3230, hi: 0.62, u: [0, 0, 0] },
   { sky: [0, 1, 0, 0], fog: 0x12313a, den: 0.0042, sun: 0x9fd8ff, si: 1.6, a: 0x5aa79c, b: 0x2c3654, hi: 0.8, u: [1, 0, 0] },
   { sky: [0, 0, 1, 0], fog: 0x24101c, den: 0.003, sun: 0xff7a55, si: 2.8, a: 0x5c4d80, b: 0x4a1a12, hi: 0.6, u: [0, 0, 1] },
   { sky: [0, 0, 0, 1], fog: 0xb4bfbf, den: 0.0085, sun: 0xfff0d2, si: 2.0, a: 0xe3ecec, b: 0xc7b498, hi: 1.5, u: [0, 1, 0] },
@@ -67,14 +68,16 @@ function skyMesh() {
         c+=vec3(.25,.5,1.)*exp(-max(r-1.,0.)*16.)*step(1.,r)*.5*smoothstep(-1.,1.,dot(normalize(q),L.xy));}
       float g=max(dot(n,sun),0.);return c+vec3(1.,.96,.88)*(pow(g,2600.)*9.+pow(g,90.)*.35);}
     void main(){vec3 n=normalize(d);float y=max(n.y,0.),none=max(0.,1.-1.8*(rm.x+rm.y+rm.z+rm.w+day));
-      vec3 c=vec3(0.); if(rm.x>.001){c=mix(vec3(.74,.42,.27),vec3(.24,.3,.36),smoothstep(0.,.2,y));
-      c=mix(c,vec3(.035,.085,.12),smoothstep(.15,.75,y));
+      vec3 c=vec3(0.); if(rm.x>.001){c=mix(vec3(.86,.46,.28),vec3(.3,.38,.5),smoothstep(0.,.24,y));
+      c=mix(c,vec3(.04,.11,.21),smoothstep(.15,.75,y));
       float s=max(dot(n,sun),0.);
       c+=vec3(1.,.5,.2)*pow(s,7.)*.55+vec3(1.4,.9,.5)*pow(s,350.)*3.;
       vec2 uv=n.xz/(n.y+.16);
-      float cl=smoothstep(.45,.8,fbm(uv*.9+t*.006)),ed=fbm(uv*2.3-t*.009);
-      vec3 cc=mix(vec3(.09,.13,.16),vec3(1.,.5,.28),pow(s,2.)*.8+.12*ed);
-      c=mix(c,cc,cl*smoothstep(.02,.2,n.y)*.8);
+      // Clouds with a lit side and a dark belly: denser towards the sun means shade.
+      vec2 cp=uv*.85+t*.005;vec2 sd=normalize(sun.xz)*.16;float d0=fbm(cp)*.72+fbm(cp*3.1+4.)*.34,d1=fbm(cp+sd)*.72+fbm((cp+sd)*3.1+4.)*.34;
+      float cl=smoothstep(.46,.74,d0),li=clamp(.5+(d0-d1)*3.4,0.,1.);
+      vec3 cc=mix(vec3(.1,.13,.2),mix(vec3(.62,.44,.42),vec3(1.5,.82,.45),pow(s,1.6)),li);cc=mix(cc,vec3(1.7,1.,.55),pow(s,5.)*(1.-cl)*.9);
+      c=mix(c,cc,cl*smoothstep(.015,.16,n.y)*.92);
       c+=flash*vec3(.5,.65,.7)*(.3+cl);
       c*=rm.x;} if(rm.y>.001)c+=aurora(n,y)*rm.y; if(rm.z>.001)c+=ending(n,y)*rm.z; if(rm.w>.001)c+=after(n,y)*rm.w; if(day>.001)c+=noon(n,y)*day; if(none>.001)c+=airless(n)*none;
       gl_FragColor=vec4(c,1.);}`,
@@ -95,8 +98,8 @@ function groundMaterial() {
       float puddle=(road>.5?smoothstep(.5,.62,fbm(vW.xz*.11+3.)):smoothstep(.62,.7,fbm(vW.xz*.2+9.))*walk)*uWet;vec4 rl=face(vW,vec3(0.,1.,0.),8.,road>.5?2.4:1.6);vec3 ph=tint(vW,vec3(0.,1.,0.),1.,road>.5?2.4:1.6);vec4 rs=face(vW+7.3,vec3(0.,1.,0.),6.,9.);
       vec3 g=mix(vec3(.115,.14,.12),vec3(.17,.18,.16),n);
       vec2 tile=abs(fract(vW.xz/1.5)-.5);
-      vec3 pave=vec3(.25,.255,.25)*(.75+.35*n)*(1.-.35*smoothstep(.46,.5,max(tile.x,tile.y)));
-      vec3 asph=vec3(.05,.052,.055)*ph*(.6+.35*rl.w+.45*rs.w)*mix(1.,.62,uWet);pave*=ph*(.72+.42*rl.w);pave*=mix(1.,.72,uWet*smoothstep(.35,.7,n));
+      vec3 pave=vec3(.24,.25,.262)*(.75+.35*n)*(1.-.35*smoothstep(.46,.5,max(tile.x,tile.y)));
+      vec3 asph=vec3(.082,.086,.094)*ph*(.6+.35*rl.w+.45*rs.w)*mix(1.,.62,uWet);pave*=ph*(.72+.42*rl.w);pave*=mix(1.,.72,uWet*smoothstep(.35,.7,n));
       g=mix(g,pave,walk); g=mix(g,asph,road);
       // lane paint along the longer free axis, crossings at junctions
       bool junction=a.x<8.&&a.y<8.;
@@ -111,7 +114,7 @@ function groundMaterial() {
       vec2 lz=vec2(a.x-7.,mod(vW.z,20.)-10.), lx=vec2(a.y-7.,mod(vW.x,20.)-10.);
       float pool=exp(-dot(lz,lz)/26.)+exp(-dot(lx,lx)/26.);
       // tar seams and patched asphalt
-      float seam=road>.5?smoothstep(.03,.0,abs(fbm(vW.xz*.23+40.)-.5)):0.; g*=1.-.5*seam;
+      float jog=(vn(vec2(along*.6,3.))-.5)*.16,seam=road>.5&&!junction?max(smoothstep(.07,.02,abs(abs(across)-3.7+jog)),smoothstep(.06,.02,abs(mod(along+across*.05+jog,17.)-8.5))*step(.45,h21(vec2(floor(along/17.),step(0.,across))))):0.; g*=1.-.42*seam;
       vec2 pt=floor(vW.xz/7.); float patch_=road*step(.86,h21(pt))*step(.12,fract(vW.x/7.))*step(.2,fract(vW.z/7.)); g=mix(g,g*.88,patch_);
       float sn=uSnow<.001?0.:uSnow*smoothstep(.2,.55,fbm(vW.xz*.3+7.)+(1.-road)*.5)*(1.-.75*road*smoothstep(1.2,.5,abs(abs(road>.5?(a.x<8.?p.x:p.y):9.)-3.4)));
       g=mix(g,vec3(.78,.86,.93)*(.86+.14*fine),sn); puddle*=1.-sn;
@@ -237,7 +240,7 @@ export function buildWorld(scene, renderer, city) {
     for (let y = 3.2; y < b.h - 2; y += 3.2 * step) ledge.push({ x: b.x, y, z: b.z, sx: b.hx * 2 + 0.7, sy: 0.32, sz: b.hz * 2 + 0.7, c: stone[Math.floor(b.c * stone.length)] });
     ledge.push({ x: b.x, y: b.h - 0.5, z: b.z, sx: b.hx * 2 + 1, sy: 0.55, sz: b.hz * 2 + 1, c: stone[Math.floor(b.c * stone.length)] });
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) ledge.push({ x: b.x + sx * (b.hx - 0.3), y: b.h / 2, z: b.z + sz * (b.hz - 0.3), sx: 1, sy: b.h, sz: 1, c: stone[Math.floor(b.c * stone.length)] });
-    if (r() < 0.6) { const s = r() < 0.5 ? -1 : 1; for (let k = -b.hx + 3; k < b.hx - 2; k += 5) awn.push({ x: b.x + k, y: 2.85, z: b.z + s * (b.hz + 0.7), sx: 3.6, sy: 0.12, sz: 1.5, c: ['#6e241c', '#1f453f', '#2a2d31', '#8d8268'][Math.floor(r() * 4)] }); }
+    if (r() < 0.6) { const s = r() < 0.5 ? -1 : 1; if (b.c > 0.35) for (let k = -b.hx + 3; k < b.hx - 2; k += 5) awn.push({ x: b.x + k, y: 3.02, z: b.z + s * (b.hz + 0.75), sx: 3.6, sy: 0.1, sz: 1.5, c: ['#6e241c', '#1f453f', '#2a2d31', '#8d8268'][Math.floor(r() * 4)] }); }
   }
   // Rooftops: parapets, plant, tanks, masts
   const roof = [], tanks = [], masts = [], beacons = [], strips = [];
@@ -314,6 +317,8 @@ export function buildWorld(scene, renderer, city) {
     scene.add(m);
   }
 
+  const dressing = dressStreets(scene, city, uNoise, matchMedia('(hover: none) and (pointer: coarse)').matches);
+
   // Air trams crossing the skyline
   const trams = [];
   const tramMesh = new THREE.InstancedMesh(new THREE.CapsuleGeometry(1.1, 8, 4, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: 0.3, metalness: 0.7, emissive: 0xffa050, emissiveIntensity: 0.35 }), 28);
@@ -352,7 +357,7 @@ export function buildWorld(scene, renderer, city) {
     thunder: null,
     update(dt, t, focus, threats) {
       groves?.children.forEach(m => { const c = m.boundingSphere.center, near = Math.hypot(c.x - focus.x, c.z - focus.z) < 78; m.geometry = near ? groves.near : groves.far; m.castShadow = near; });
-      sky.position.copy(focus); sky.material.uniforms.t.value = t; RU.uTime.value = t;
+      dressing.update(t, scene.fog.color); sky.position.copy(focus); sky.material.uniforms.t.value = t; RU.uTime.value = t;
       { const R = REALM[realm], k = snap ? 1 : 1 - Math.exp(-1.3 * dt); if (twin) { const y = realm === 5 ? loom : 620; twin.position.y += (y - twin.position.y) * (snap ? 1 : 1 - Math.exp(-0.9 * dt)); twin.visible = twin.position.y < 560; } snap = false; sky.material.uniforms.rm.value.lerp(v4.set(...R.sky), k); sky.material.uniforms.day.value += ((R.day || 0) - sky.material.uniforms.day.value) * k; scene.fog.color.lerp(cc.set(R.fog), k); scene.fog.density += (R.den - scene.fog.density) * k; sun.color.lerp(cc.set(R.sun), k); sun.intensity += (R.si - sun.intensity) * k; hemi.color.lerp(cc.set(R.a), k); hemi.groundColor.lerp(cc.set(R.b), k); hemi.intensity += (R.hi - hemi.intensity) * k; ['uSnow', 'uPale', 'uCrack'].forEach((n, i) => { RU[n].value += (R.u[i] - RU[n].value) * k; }); RU.uWet.value += (WET[realm] - RU.uWet.value) * k; }
       nextFlash -= dt; if (nextFlash < 0 && [0, 2, 4, 7].includes(realm)) { nextFlash = 18 + Math.random() * 30; flash = 1; this.thunder?.(); }
       flash = Math.max(0, flash - dt * 2.4); sky.material.uniforms.flash.value = flash * (0.6 + 0.4 * Math.sin(t * 60));

@@ -71,7 +71,7 @@ test('versus: world matchmaking, damage, takedown, respawn; bad input ignored', 
   const a = new Bot({ mode: 'world', versus: true, name: 'A', hero: 'vex' }), aw = await a.wait(m => m.t === 'welcome'), b = new Bot({ mode: 'world', versus: true, name: 'B', hero: 'lumoth' }), bw = await b.wait(m => m.t === 'welcome'); assert.equal(aw.code, bw.code);
   a.ws.send('not json'); a.send(null); a.send({ t: 'st', p: ['x', NaN, {}] }); a.send({ t: 'hit', w: 'm', id: '__proto__', d: 1e9 });
   await new Promise(r => setTimeout(r, 4300)); // arrival protection
-  a.send({ t: 'hit', w: 'p', id: b.id, d: 100, k: [1, 2, 3] }); await b.wait(m => m.t === 'push'); a.send({ t: 'hit', w: 'p', id: b.id, d: 100 }); await a.wait(m => m.t === 'down' && m.id === b.id);
+  a.send({ t: 'hit', w: 'p', id: b.id, d: 100, k: [1, 2, 3] }); await b.wait(m => m.t === 'push'); { const more = setInterval(() => a.send({ t: 'hit', w: 'p', id: b.id, d: 46, a: 'sword' }), 120); await a.wait(m => m.t === 'down' && m.id === b.id, 9000); clearInterval(more); }
   b.send({ t: 'respawn' }); await b.wait(m => m.t === 'spawn'); a.ws.close(); b.ws.close();
 });
 test('solo: a rift opens, enemies come, fight back and can be cleared', async () => {
@@ -79,16 +79,15 @@ test('solo: a rift opens, enemies come, fight back and can be cleared', async ()
   const timer = setInterval(() => { a.send({ t: 'st', p: [w.rift.x, 0, w.rift.z + 4], y: 0, h: 0, a: 0 }); }, 60);
   await a.wait(m => m.t === 'hurt' && m.id === a.id, 7000);
   const killer = setInterval(() => { for (const m of a.snap.m) a.send({ t: 'hit', w: 'm', id: m[0], d: 90, k: [0, 0, 0] }); if (a.snap.p[0][7] <= 0) a.send({ t: 'respawn' }); }, 120);
-  await a.wait(m => m.t === 'clear', 9000); clearInterval(timer); clearInterval(killer); a.ws.close();
+  await a.wait(m => m.t === 'clear', 24000); clearInterval(timer); /* one of them may give up, and kneels for 13 seconds before leaving */ clearInterval(killer); a.ws.close();
 });
 test('a friend can bring you back, realms start where chosen, story pauses only solo', async () => {
   const a = new Bot({ mode: 'create', name: 'A', hero: 'manyfold', crew: 0, versus: true, realm: 2 }), w = await a.wait(m => m.t === 'welcome'); assert.equal(w.realm, 2);
-  const b = new Bot({ mode: 'join', code: w.code, name: 'B', hero: 'galewright', crew: 0 }), c = new Bot({ mode: 'join', code: w.code, name: 'C', hero: 'vex', crew: 1 }); await b.wait(m => m.t === 'welcome'); await c.wait(m => m.t === 'welcome');
-  for (const q of [a, b, c]) q.send({ t: 'st', p: [0, 0, 30], y: 0, h: 0, a: 0 });
-  a.send({ t: 'hold', s: 100 }); await new Promise(r => setTimeout(r, 4400)); assert.ok(a.snap.next < 20, 'hold is ignored with friends');
-  c.send({ t: 'hit', w: 'p', id: b.id, d: 160 }); c.send({ t: 'hit', w: 'p', id: b.id, d: 160 }); await b.wait(m => m.t === 'down' && m.id === b.id);
-  c.send({ t: 'revive', id: b.id }); await new Promise(r => setTimeout(r, 200)); assert.ok(!b.log.some(m => m.t === 'revive'), 'rivals cannot revive');
-  a.send({ t: 'revive', id: b.id }); await b.wait(m => m.t === 'revive' && m.id === b.id); for (const q of [a, b, c]) q.ws.close();
+  const b = new Bot({ mode: 'join', code: w.code, name: 'B', hero: 'galewright', crew: 1 }), c = new Bot({ mode: 'join', code: w.code, name: 'C', hero: 'vex', crew: 0 }); await b.wait(m => m.t === 'welcome'); await c.wait(m => m.t === 'welcome');
+  await a.wait(m => m.t === 'duel'); a.send({ t: 'hold', s: 100 }); await new Promise(r => setTimeout(r, 4000)); for (const q of [a, b, c]) q.send({ t: 'st', p: [0, 0, 30], y: 0, h: 0, a: 0 }); assert.ok(a.snap.next <= 60, 'hold is ignored with friends');
+  { const more = setInterval(() => b.send({ t: 'hit', w: 'p', id: c.id, d: 46, a: 'sword' }), 120); await c.wait(m => m.t === 'down' && m.id === c.id, 12000); clearInterval(more); }
+  b.send({ t: 'revive', id: c.id }); await new Promise(r => setTimeout(r, 200)); assert.ok(!c.log.some(m => m.t === 'revive'), 'rivals cannot revive');
+  a.send({ t: 'revive', id: c.id }); await c.wait(m => m.t === 'revive' && m.id === c.id); for (const q of [a, b, c]) q.ws.close();
 });
 test('a crowd in the first wave gives you time to react', async () => {
   const a = new Bot({ mode: 'solo', name: 'S', hero: 'vex' }), w = await a.wait(m => m.t === 'wave', 12000); let until = 0;

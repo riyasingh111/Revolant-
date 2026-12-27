@@ -1,5 +1,6 @@
 // City life: money, shops, tasks between fights, worlds that change, secret missions, villains who switch sides,
 // and one friend who might not be a friend. Rules only: rooms.js runs this on the server and in solo play alike.
+import { DUEL_HP } from './duel.js';
 import { collide, groundAt, streetSpot, HEROES, LIFE } from './shared.js';
 
 const r2 = v => Math.round(v * 100) / 100, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), any = a => a[Math.floor(Math.random() * a.length)], dice = n => Math.floor(Math.random() * n);
@@ -49,7 +50,7 @@ export class Life {
     if (!this.r.versus && !m.purse) p.gear.star = 1; // everybody starts with one
     p.agentN = Math.max(0, Math.min(999, Math.floor(n(mine.agent)))); p.agent = null; p.agentT = this.r.time + 25; p.momT = this.r.time + 6; p.love = LOVES.includes(m.love) ? m.love : ''; p.rel = p.love ? (m.dating ? 'love' : 'crush') : ''; p.passT = this.r.time + 40; this.fit(p); p.hp = p.max;
   }
-  fit(p) { p.max = Math.round(HEROES[p.hero].hp * LIFE * (1 + 0.2 * (p.gear.heart || 0))); }
+  fit(p) { p.max = this.r.versus ? DUEL_HP : Math.round(HEROES[p.hero].hp * LIFE * (1 + 0.2 * (p.gear.heart || 0))); }
   gear(p, got) { this.tell(p, { t: 'gear', gear: p.gear, cash: p.cash, max: p.max, got }); }
   pay(p, n, why = '') { if (n > 0) n = Math.round(n * (p.gear?.magnet ? 1.25 : 1) * (TWISTS[this.twist].pay || 1)); p.cash = Math.max(0, Math.min(9999, (p.cash || 0) + n)); this.tell(p, { t: 'cash', n: p.cash, d: n, why }); }
   buy(p, k) {
