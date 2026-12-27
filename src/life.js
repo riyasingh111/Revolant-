@@ -39,7 +39,7 @@ export const PAY = { husk: 6, lancer: 9, warden: 120, rival: 150, copycat: 120, 
 let nextId = 5e6;
 export class Life {
   constructor(r) { this.r = r; this.task = null; this.twist = 0; this.due = false; this.deck = []; this.worlds = []; this.told = {}; this.tr = null; }
-  get shops() { return !this.r.game && !this.r.cup; }
+  get shops() { return !this.r.game && !this.r.cup && !this.r.quest; }
   get free() { return this.shops && !this.r.lock && !this.r.versus; } // the open city, alone or together
   tell(p, m) { if (p.ws.readyState === 1) p.ws.send(JSON.stringify(m)); }
 
@@ -54,7 +54,7 @@ export class Life {
   gear(p, got) { this.tell(p, { t: 'gear', gear: p.gear, cash: p.cash, max: p.max, got }); }
   pay(p, n, why = '') { if (n > 0) n = Math.round(n * (p.gear?.magnet ? 1.25 : 1) * (TWISTS[this.twist].pay || 1)); p.cash = Math.max(0, Math.min(9999, (p.cash || 0) + n)); this.tell(p, { t: 'cash', n: p.cash, d: n, why }); }
   buy(p, k) {
-    if (!Object.hasOwn(GOODS, k) || !this.shops || p.hp <= 0 || !SHOPS.some(s => flat(s, p) < 8)) return; const have = p.gear[k] || 0, cost = priceOf(k, have); if (p.cash < cost || (GOODS[k].max && have >= GOODS[k].max)) return this.gear(p);
+    const q = this.r.quest; if (!Object.hasOwn(GOODS, k) || p.hp <= 0 || !(q ? q.s !== 'play' : this.shops && SHOPS.some(s => flat(s, p) < 8))) return; const have = p.gear[k] || 0, cost = priceOf(k, have); if (p.cash < cost || (GOODS[k].max && have >= GOODS[k].max)) return this.gear(p);
     p.cash -= cost; if (k === 'soup') p.hp = p.max; else p.gear[k] = have + 1; if (k === 'heart') { const was = p.max; this.fit(p); p.hp += p.max - was; } this.gear(p, k);
   }
   // A lucky star finishes the crew's task, or (job) one of your own small jobs, which only your browser counts.
@@ -147,7 +147,7 @@ export class Life {
   // ---------- Mom ----------
   // Badly hurt by a villain, or just back on your feet: she arrives, tells you off, feeds you, and goes through the villains with a slipper.
   mom(p) {
-    const r = this.r; if (!this.shops || r.versus || !p.gear || p.hp <= 0 || !(r.time > p.momT)) return false; p.momT = r.time + 80; p.safeUntil = Math.max(p.safeUntil, r.time + 4.5); this.scold = (this.scold ?? dice(500)) + 1;
+    const r = this.r; if (!(this.shops || (r.quest?.s === 'play' && r.quest.n > 4 && r.quest.M.k !== 'dodge')) || r.versus || !p.gear || p.hp <= 0 || !(r.time > p.momT)) return false; p.momT = r.time + 80; p.safeUntil = Math.max(p.safeUntil, r.time + 4.5); this.scold = (this.scold ?? dice(500)) + 1;
     const say = (s, o) => r.all({ t: 'mom', s, id: p.id, n: this.scold, ...o }), here = () => r.players.has(p.id), near = () => [...r.mobs.values()].filter(m => m.kind !== 'ally' && !m.yield && !m.run && !m.slapped && flat(m, p) < 42).sort((a, b) => flat(a, p) - flat(b, p))[0]; say('in', { hero: p.hero });
     r.later(2.6, () => { if (!here()) return; say('bonk'); r.later(0.35, () => { if (p.hp > 0) p.hp = Math.max(p.hp, Math.round(p.max * 0.6)); }); });
     for (let i = 0; i < 5; i++) r.later(5.2 + i * 0.75, () => { const m = here() && near(); if (!m) return; m.slapped = true; say('slap', { m: m.id, i }); r.later(0.35, () => { if (here() && r.mobs.has(m.id)) { const d = flat(m, p) || 1; r.hitMob(p, m, 60, (m.x - p.x) / d * 26, 9, (m.z - p.z) / d * 26); } }); });

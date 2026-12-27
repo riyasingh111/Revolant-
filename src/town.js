@@ -27,7 +27,7 @@ export class Town {
   after(s, fn) { this.waits.push(setTimeout(() => this.S.playing && fn(), s * 1000)); }
 
   enter(m) {
-    this.clear(); this.shops = !m.game && this.S.run?.type !== 'cup'; this.agent = this.purse?.agent || 0; if (!m.game && m.twist) this.bend(m.twist); if (this.shops) this.build(); $('#cash').hidden = false; if (this.shops && !m.versus) this.after(2.5, () => this.mother(this.id(), this.pick()));
+    this.clear(); this.shops = !m.game && this.S.run?.type !== 'cup' && m.quest === undefined; this.agent = this.purse?.agent || 0; if (!m.game && m.twist) this.bend(m.twist); if (this.shops) this.build(); $('#cash').hidden = false; if ((this.shops || m.quest > 4) && !m.versus) this.after(2.5, () => this.mother(this.id(), this.pick()));
     if (m.traitor) this.after(6, () => this.caption('One of you may turn on the others. Trust carefully.', 4));
   }
   clear() {
@@ -51,7 +51,8 @@ export class Town {
   cloth(who) { const k = this.cloths ||= {}; return k[who] ||= new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, map: this.picture(256, 64, x => { for (let i = 0; i < 10; i++) { x.fillStyle = i % 2 ? '#eee3cf' : who === 'nan' ? '#a8322a' : '#1f6f8f'; x.fillRect(i * 25.6, 0, 26, 64); } }) }); }
   sign(n) { const k = this.signs ||= {}; return k[n] ||= new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, map: this.picture(768, 128, x => { x.fillStyle = '#14100c'; x.fillRect(0, 0, 768, 128); x.fillStyle = '#ffd89a'; x.font = '700 76px Bahnschrift, sans-serif'; x.textAlign = 'center'; x.fillText(n, 384, 90, 730); }) }); }
   get shop() { if (!this.shops || this.me.car >= 0 || this.me.pos.y > 4 || this.S.dead) return null; return SHOPS.find(s => flat(s, this.me.pos) < 5) || null; }
-  enterShop() { const s = this.shop; if (!s) return false; this.at = s; this.hello = tell('keep.' + s.who, KEEPER[s.who]); this.draw(); this.snd.as(s.who, this.hello); return true; }
+  visit() { return this.enterShop(SHOPS[1]); }
+  enterShop(at) { const s = at || this.shop; if (!s) return false; this.at = s; this.hello = tell('keep.' + s.who, KEEPER[s.who]); this.draw(); this.snd.as(s.who, this.hello); return true; }
   draw() {
     const s = this.at, box = $('#shop'); if (!s) return; const head = el('header'), im = el('img'), say = el('div'); im.src = this.faces()[s.who]; im.alt = ''; say.append(el('h2', s.n), el('p', this.hello)); head.append(im, say, el('strong', '$' + this.cash)); const focus = box.contains(document.activeElement) && document.activeElement.dataset.good, list = el('div', undefined, 'goods');
     for (const of of ['Health', 'Guns', 'Gadgets', 'Powers']) { const sec = el('section'); sec.append(el('h3', of)); for (const [k, g] of Object.entries(GOODS)) if (g.of === of) { const n = this.has(k), full = g.max && n >= g.max, cost = priceOf(k, n), b = el('button'); b.type = 'button'; b.dataset.good = k; b.className = full ? 'mine' : cost > this.cash ? 'poor' : ''; b.append(el('b', g.n), el('em', full ? 'Yours' : '$' + cost), el('span', g.d + (g.max > 1 && n && !full ? `. You have ${n}` : ''))); sec.append(b); } list.append(sec); }
