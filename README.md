@@ -48,7 +48,7 @@ Mission rules are in `public/src/missions.js`, what you see of them in `quest.js
 - **Mom:** get badly hurt and your hero's mother turns up. She tells you off, feeds you and chases the villains with a slipper. Every hero's mother looks like them.
 - **Chores:** Mom wants the cow fed, the washing in, the bins out and the hens caught, and she wants it now.
 - **Crush or partner:** they walk past at the worst moment, and a partner brings a hot drink that heals you. Sometimes a villain runs off with them: stop him and get them back.
-- **Lucky star:** finishes one job or task when you are stuck. Every chapter has one free, everybody starts with one, and shops sell more.
+- **Never lost:** gold arrows run along the street and up the wall to where you have to go, the right building lights up, and a line says what to do now. If you get no closer for 18 seconds you can be carried there, free. Money never finishes a task.
 
 ## Controls
 
@@ -65,7 +65,7 @@ Mission rules are in `public/src/missions.js`, what you see of them in `quest.js
 | Shift, held in the air | Swing on a line between buildings | |
 | G | Drive, ride on a friend's car, or take on a villain who gave up | |
 | B | Shop, beside a stall | |
-| J | Lucky star: finish one job or task | |
+| J | Show me where, or carry me there when stuck | |
 | Y | Traitor games: turn on the friend you are looking at | |
 | H | Take your partner's hand or let go. When the ring around their face is full: a move together | |
 | P | Phone: partner and family (solo) | |

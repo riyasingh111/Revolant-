@@ -367,7 +367,7 @@ export function connect(ws) {
       case 'buy': room.life.buy(me, m.k); return;
       case 'quest': if (room.quest && Number.isFinite(m.n) && (room.quest.s !== 'play' || room.kind === 'solo') && cool('quest', 0.5)) { room.paused = false; room.quest.begin(m.n); } return; // the next mission, or this one again
       case 'perk': if (!room.versus && cool('perk', 3)) room.life.pay(me, 60, 'Level up'); return;
-      case 'star': room.life.star(me, !!m.job); return;
+
       case 'pal': room.life.recruit(me, m.id); return; // a hand for a villain who gave up
       case 'go': room.rules?.go?.(room, me); return; // through a gate
       case 'ink': room.rules?.ink?.(room, me, m); return; // a drawing

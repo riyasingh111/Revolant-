@@ -72,7 +72,7 @@ export const LEADS = {
 export const HINTS = {
   sword: ['Get close, then right click or press F', 'Get close, then tap Sword'], air: ['Jump first, then shoot or cut before you land', 'Tap Jump, then shoot before you land'], ult: ['Fight until R is full, then press R', 'Fight until the biggest round button is full, then tap it'],
   hands: ['Press H to take hands, then fight', 'Tap your partner\'s picture, then fight'], together: ['Fight until your partner\'s picture lights up, then press H', 'Fight until your partner\'s picture lights up, then tap it'], car: ['Stand beside a car and press G', 'Stand beside a car and tap Drive'],
-  swing: ['Jump, hold Shift between buildings, let go, repeat', 'Tap Jump, hold Swing, let go, repeat'], high: ['Purple arrow: a tall building. Hold Space against the wall', 'Purple arrow: a tall building. Push into the wall and hold Jump'], fetch: ['Purple arrow: walk into the beam of light', 'Purple arrow: walk into the beam of light'],
+  swing: ['Jump, hold Shift between buildings, let go, repeat', 'Tap Jump, hold Swing, let go, repeat'], high: ['Press J: gold arrows lead to a tall building. Hold Space against its wall', 'Tap Show me where: gold arrows lead to a tall building. Push into its wall and hold Jump'], fetch: ['Press J for gold arrows, then walk into the beam of light', 'Tap Show me where, then walk into the beam of light'],
 };
 export const JOBS = {
   sword3: { k: 'sword', n: 3, s: 'Drop 3 with the sword', who: 'husk', line: 'They are filing a complaint about the sword. In three parts.' },

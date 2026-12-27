@@ -35,7 +35,8 @@ import { ROAD, SEATS, seatAt } from './road.js';
 import { Town } from './town.js';
 import { rule } from './duel.js';
 import { EVENTS } from './missions.js';
-import { QuestPlay } from './quest.js';
+import { QuestPlay, climb } from './quest.js';
+import { Guide } from './guide.js';
 import { Rank } from './rank.js';
 
 const $ = s => document.querySelector(s);
@@ -77,7 +78,7 @@ const grade = new OutputPass(); Object.assign(grade.uniforms, { sad: { value: 0 
   grade.material.fragmentShader = f.slice(0, f.lastIndexOf('}')) + 'return px.rgb;}void main(){vec2 d=vUv-.5;float r=dot(d,d);vec2 o=d*r*(mix(.006,.0022,real)+mix(.05,.016,real)*hurt);vec3 c=shade(vUv);if(real<.5||hurt>.02){c.r=shade(vUv+o).r;c.b=shade(vUv-o).b;}c=clamp(c,0.,1.);c=mix(c,c*c*(3.-2.*c),mix(.32,.5,real));float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,mix(1.22,1.1,real));c=mix(c,c*mix(vec3(.9,1.,1.09),vec3(1.05,1.,.93),smoothstep(.08,.7,l)),real*.75);{float s=0.;if(keep>.5){vec3 q=texture2D(tDiffuse,vUv).rgb;float M=max(q.r,max(q.g,q.b)),m=min(q.r,min(q.g,q.b)),b=max(c.r,max(c.g,c.b)),d=b-min(c.r,min(c.g,c.b)),g=c.g/max(c.r,.01),brick=step(c.g,c.r)*step(c.b,c.g)*smoothstep(.12,.25,g)*smoothstep(.86,.78,g);s=max(smoothstep(.75,1.3,M)*smoothstep(.55,.8,(M-m)/max(M,.001)),smoothstep(.2,.42,d)*smoothstep(.4,.62,d/max(b,.01))*(1.-brick));}c=mix(c,vec3(l)*mix(vec3(.86,.95,1.05),vec3(1.),keep),sad*(1.-s));c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.+s*.7),0.,1.);}c+=(vec3(.02,.0,-.015))*(1.-l)*(1.-real);{float g=fract(sin(dot(floor(gl_FragCoord.xy),vec2(12.9898,78.233))+seed)*43758.5453);c+=(g-.5)*.022*real*(1.-l*.6);}c*=1.-r*(.75+sad*.6);gl_FragColor=vec4(c,1.);}'; }
 composer.addPass(grade);
 let look = store.get('look', 'film'), gfx = store.get('gfx', 'auto'), scale = 0.85, slowT = 0;
-let quest = null, rank = null, town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
+let guide = null, quest = null, rank = null, town = null, space = null, arcade = null, pen = null, drawn = false; // the big games: open space, everything else, and a universe that is drawn in ink
 // Automatic quality on phones: [scene pixels per screen point, contact shadows and wet reflections]. The best level that ran well is remembered.
 const LEVELS = [[2, 1], [1.75, 1], [1.5, 1], [1.5, 0], [1.25, 0], [1.05, 0]]; let level = clamp(Math.round(+store.get('level', 2)) || 0, 0, LEVELS.length - 1), best = 0;
 function resize() {
@@ -277,7 +278,7 @@ function shoot(assist) {
   send({ t: 'fx', k: 'shot', o: from.toArray(), d: aimPt.toArray() });
 }
 const pair = new Pair({ mine: () => id, hero: () => pick, scene, fx, snd, city, me, S, story, caption, bubble, targets, nextTarget, hit: (o, d, k) => hit(o, d, k, 'pair'), colour: () => heroColor(pick), face: k => faces[k], count: k => jobs.note(k), touch: () => touch, wanted: () => S.room?.kind === 'solo' && !S.game && S.c?.k !== 'rescue' && !!story.d.who && story.d.state === 'alive' && !story.phase && (S.run ? !!S.run.live && (S.run.type === 'story' || (S.run.type === 'two' && !!SEASON2[S.run.i].pair)) : story.d.fell) });
-const jobs = new Jobs({ touch: () => touch, stars: () => town?.has('star') || 0, spend: () => { town.gear.star--; send({ t: 'star', job: 1 }); }, scene, fx, snd, me, city, store, caption, love: () => story.d.who || 'wren', hero: () => pick, label: k => (k === 'other' ? other() : k === 'love' ? NAMES[story.d.who] || '' : NAMES[k]), reward: () => { me.ult = Math.min(100, me.ult + 35); pair.love = Math.min(100, pair.love + 40); } });
+const jobs = new Jobs({ touch: () => touch, scene, fx, snd, me, city, store, caption, love: () => story.d.who || 'wren', hero: () => pick, label: k => (k === 'other' ? other() : k === 'love' ? NAMES[story.d.who] || '' : NAMES[k]), reward: () => { me.ult = Math.min(100, me.ult + 35); pair.love = Math.min(100, pair.love + 40); } });
 function slash() {
   if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move || !quest.may('sword')) return; const G = big();
   me.cd.sword = 0.36; me.model.slash(); snd.play('slash'); send({ t: 'fx', k: 'slash' });
@@ -463,7 +464,7 @@ function join(mode, extra, back) { // back: the code of a match to return to aft
 // A sleeping server starts to wake as soon as somebody opens the page.
 if (SERVER.startsWith('wss://')) fetch(SERVER.replace(/^wss/, 'https').replace(/\/play$/, '/health'), { mode: 'no-cors' }).catch(() => { });
 function leave() {
-  quest.clear(); S.back = null; { const k = S.game && S.best; if (k && +store.get('best.' + k[0], 0) > k[1]) rank.xp(60); }
+  quest.clear(); guide.off(); S.back = null; { const k = S.game && S.best; if (k && +store.get('best.' + k[0], 0) > k[1]) rank.xp(60); }
   S.run = null; if (S.game) { arcade.stop(); $('#realmcard').classList.remove('go'); space?.exit(scene); scenePass.scene = scene; S.game = ''; S.g = null; resize(); $('#pad .swing').lastChild.textContent = 'Swing'; $('#lock').hidden = true; } if (cinema.on) { cinema.end(false); S.film = false; } clearRun(); me.line = null; for (const m of ropes.values()) m.removeFromParent(); ropes.clear(); $('#camspot').append($('#cam')); drawHome(); for (const o of bubbles.splice(0)) o.b.remove(); drawModes();
   town.clear(); story.end(); story.dropMemorial(); S.phone = false; $('#phone').hidden = true; $('#log').replaceChildren(); $('#feed').replaceChildren(); capT = 0; $('#caption').classList.remove('on');
   const s = ws; ws = null; s?.close(); voice?.close(); voice = null;
@@ -677,7 +678,7 @@ addEventListener('keydown', e => {
   if (S.menu) { if (e.code === 'Escape') menu(false); return; }
   if (S.dead || e.ctrlKey || e.metaKey) return; if (touch && e.code === 'KeyW') setTouch(false); // somebody plugged in a keyboard
   keys.add(e.code); if (['Space', 'Enter'].includes(e.code)) e.preventDefault(); if (e.repeat) return;
-  ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: () => { if (!town.recruit()) toggleCar(); }, KeyY: () => town.suspect(), KeyJ: () => { if (!jobs.star()) town.star(); }, KeyB: () => { if (S.game === 'ink') pen.begin(); else shopping(); }, KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyH: () => pair.press(), KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
+  ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: () => { if (!town.recruit()) toggleCar(); }, KeyY: () => town.suspect(), KeyJ: () => { if (guide.help) guide.lift(); else if (!jobs.lead()) town.lead(); }, KeyB: () => { if (S.game === 'ink') pen.begin(); else shopping(); }, KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyH: () => pair.press(), KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyB') pen.end(); }); addEventListener('blur', () => { pen.end(false); keys.clear(); mouse.fire = false; });
 addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; if (pen.on && !pen.hand) { pen.move(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); return; } const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
@@ -766,6 +767,17 @@ rank = new Rank({ store, snd, playing: () => S.playing, perk: () => send({ t: 'p
 { const n = jobs.note.bind(jobs); jobs.note = (k, c) => { if (['swing', 'ult'].includes(k)) rank.count(k); n(k, c); }; }
 quest = new QuestPlay({ scene, fx, snd, me, S, mobs, people, send, caption, join, leave, small, rank, alone: ALONE, card: (a, b) => realmCard(a, b), arcade: () => arcade, camera, street: () => { S.back = null; if (S.menu === 'shop') menu(false); }, realm: i => { if (S.realm !== i) { S.realm = i; world.setRealm(i); } }, id: () => id, touch: () => touch, car: () => { let b = null, d = 1e9; for (const c of cars.values()) if (c.id < 4 && !c.driver) { const q = c.pos.distanceTo(me.pos); if (q < d) { d = q; b = c.pos; } } return b; },
   hold: on => { S.comic = on; keys.clear(); mouse.fire = false; if (S.playing) pauseSolo(); if (on) document.exitPointerLock?.(); else lock(); }, shop: back => { S.back = back; if (town.visit()) { S.menu = 'shop'; pauseSolo(); document.exitPointerLock?.(); } else back(); } });
+// Where the gold arrows go: the mission first, then what you asked to be shown, then the city's own tasks.
+guide = new Guide({ scene, city, camera, me, fx, snd, caption, touch: () => touch, find: () => {
+  if (!S.playing || S.dead || S.film || S.game || S.du || story.busy) return null; const Y = T => ({ ...T, y: T.foot ?? T.y }), far = w => `Follow the gold arrows, ${Math.round(w.walk || 0)} m`;
+  if (quest.on) { const T = quest.target; if (T && quest.M.k === 'gates' && me.car >= 0) return { ...Y(T), tip: (w, d) => quest.tip(w, d) }; return T ? { ...Y(T), still: !T.moves, tip: (w, d) => quest.tip(w, d) || quest.advice() } : quest.advice() ? { x: me.pos.x, y: me.pos.y, z: me.pos.z, tip: () => quest.advice() } : null; }
+  if (jobs.show && jobs.target) { const T = jobs.target; return { ...T, still: true, tip: w => (T.y > 20 ? climb({ ...w, b: w.b && { ...w.b, h: Math.min(56, w.b.h) } }, me, touch, 'edge and wave') : far(w)) }; }
+  if (town.hunt && town.hidden && !S.c) { const T = town.hidden; return { ...T, y: T.y - 1.5, still: true, tip: w => (T.y > 7 ? climb(w, me, touch, 'purple light') : far(w)) }; }
+  const T = story.target ? null : runTarget() || town.target; if (T) return { ...Y(T), still: !['chase', 'rescue'].includes(S.c?.k), tip: (w, d) => (T.y > 6 ? climb(w, me, touch, 'light') : d > 9 ? far(w) : '') };
+  if (S.rift && Math.hypot(S.rift.x - me.pos.x, S.rift.z - me.pos.z) > 34) return { x: S.rift.x, y: 1, z: S.rift.z, tip: far }; return null;
+} });
+town.busyJ = () => !!(jobs.open && !jobs.show && jobs.target);
+quest.look = () => { guide.wait = 0; guide.turn = true; };
 drawModes(); if (S.guest) { tab('friends'); S.guest = false; }
 // The first minute in a new mode: what this place is, in three lines.
 const HELLO = {
@@ -816,7 +828,7 @@ function tick(dt) {
       if (p.id === id || !p.pos || !p.model) continue; const k = 1 - Math.exp(-13 * dt), before = tmp.copy(p.pos); p.pos.lerp(p.tgt, k); p.spd = (p.spd || 0) * 0.85 + before.distanceTo(p.pos) / dt * 0.15; p.yaw = (p.yaw || 0) + Math.atan2(Math.sin(p.tyaw - (p.yaw || 0)), Math.cos(p.tyaw - (p.yaw || 0))) * k;
       const r = p.model.root; r.scale.setScalar(p.car >= 0 && cars.get(p.car)?.driver === p.id ? 0.68 : G); r.position.copy(p.pos); r.rotation.set(p.hp > 0 ? 0 : 1.45, p.yaw, 0, 'YXZ'); p.model.rig.detail(p.pos.distanceTo(camera.position)); p.model.update(dt, t, { anim: p.anim || 0, pitch: p.pitch || 0, speed: p.car >= 0 ? 0 : p.spd, arms: p.arms }); if (p.line || ropes.has(p.id)) { r.updateMatrixWorld(true); drawRope(p.id, p.hero, p.model, p.hp > 0 && p.anim & ANIM.LINE ? p.line : null); } voice?.volume(p.id, !S.room.versus || p.crew === S.crew, p.pos.distanceTo(me.pos)); const c = cars.get(p.car); if (c?.driver === p.id) { c.pos.copy(p.pos); c.yaw = p.yaw; } else if (c && c.riders.includes(p.id)) { const q = seatAt({ x: c.pos.x, z: c.pos.z, yaw: c.yaw }, c.riders.indexOf(p.id)); r.position.set(q.x, q.y, q.z); }
     }
-    for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); } town.step(dt, t); quest.step(dt, t);
+    for (const m of mobs.values()) { const k = 1 - Math.exp(-12 * dt), b = tmp.copy(m.pos); m.pos.lerp(m.tgt, k); const v = b.distanceTo(m.pos) / dt; m.v = (m.v || 0) * 0.85 + v * 0.15; m.yaw += Math.atan2(Math.sin(m.tyaw - m.yaw), Math.cos(m.tyaw - m.yaw)) * k; m.root.position.copy(m.pos); m.root.rotation.y = m.yaw; m.m?.rig.detail(m.pos.distanceTo(camera.position)); m.update(dt, t, m.v); } town.step(dt, t); quest.step(dt, t); guide.step(dt, t);
     for (const c of cars.values()) { c.mesh.position.copy(c.pos); c.mesh.rotation.y = c.yaw; c.mesh.userData.detail?.(c.pos.distanceTo(camera.position)); }
     rift.visible = !!S.rift; if (S.rift) { const g = Math.min(1, (t - (S.waveT ?? -9)) / 3); rift.position.set(S.rift.x, 6.5, S.rift.z); rift.rotation.y = t * 0.5; rift.scale.set(g * (1 + Math.sin(t * 13) * 0.05), Math.min(1, g * 2), g); for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, q = 5 * Math.random(); fx.spark(S.rift.x + Math.cos(a) * q, Math.random() * 11, S.rift.z + Math.sin(a) * q, -Math.cos(a) * q, 1, -Math.sin(a) * q, '#ff7a3a', 0.4, 0.8); } }
     if ((sendT -= dt) < 0) { sendT = 1 / 15; send({ t: 'st', p: me.pos.toArray().map(v => Math.round(v * 100) / 100), y: me.yaw, h: me.pitch, a: me.anim, r: arms || undefined }); }
@@ -832,5 +844,5 @@ function tick(dt) {
   if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
   composer.render();
 }
-if (new URLSearchParams(location.search).has('debug')) window.game = { fx, quest, rank, tab, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
+if (new URLSearchParams(location.search).has('debug')) window.game = { fx, guide, quest, rank, tab, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
 requestAnimationFrame(frame); dispatchEvent(new Event('volthaven')); Waiting.ready();

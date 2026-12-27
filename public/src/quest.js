@@ -6,13 +6,19 @@ import { medal } from './rank.js';
 
 const $ = s => document.querySelector(s), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), PLAIN = { g: 1, sp: 1, size: 1, cool: 1, gray: 0 };
 const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; return e; }, clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const KEYS = { jump: ['press Space', 'tap Jump'], swing: ['hold Shift', 'hold Swing'], run: ['Hold Shift', 'Push the stick all the way'], ult: ['(R)', '(the big round icon)'], q: ['Q', 'The two round icons'], e: ['E', 'both of them'], sword: ['Right click', 'The Sword button'], car: ['Press G', 'Tap Drive'], fire: ['left click', 'hold the target button'] };
+const KEYS = { climb: ['hold Space', 'hold Jump'], g: ['press G', 'tap Drive'], jump: ['press Space', 'tap Jump'], swing: ['hold Shift', 'hold Swing'], run: ['Hold Shift', 'Push the stick all the way'], ult: ['(R)', '(the big round icon)'], q: ['Q', 'The two round icons'], e: ['E', 'both of them'], sword: ['Right click', 'The Sword button'], car: ['Press G', 'Tap Drive'], fire: ['left click', 'hold the target button'] };
 const words = (s, touch) => { const t = s.replace(/\{(\w+)\}/g, (_, k) => KEYS[k][touch ? 1 : 0]); return t[0].toUpperCase() + t.slice(1); };
 const STEPS = [['Walk into the yellow light: W A S D', 'Walk into the yellow light: left thumb'], ['Shoot all three: left click', 'Shoot all three: hold the target button'], ['Use your sword: right click', 'Use your sword: the Sword button'], ['Use your power: Q', 'Use your power: a round green icon'], ['Now for real. Beat them all', 'Now for real. Beat them all']];
 const OFF = { sword: 'Only your sword works tonight.', power: 'Only your powers work here.', none: 'No weapons. Just do not get hit.' };
 const WHY = { time: 'The clock ran out.', falls: 'Three falls. The city needs you standing.', lamp: 'They put out the lamp.' };
 
 const starShape = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.42 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return s; })();
+
+// How to get onto a roof, one step at a time.
+export function climb(w, me, touch, what = 'flag') {
+  const y = Math.max(0, me.pos.y), s = n => words(n, touch); if (w.there) return `Walk into the ${what}`; if (w.air) return s(`Run and jump towards the gold arrows. In the air, {swing} to fly`); if (!w.wall) return `Follow the gold arrows, ${Math.round(w.walk || 0)} m`;
+  if (w.near && y > 1.5) return s(`Keep going: {climb}. ${Math.max(1, Math.round(w.b.h - y))} m to the top`); if (w.on) return s('This is the wall. Walk into it and {climb}'); return `Follow the gold arrows to the glowing building, ${Math.round(w.walk)} m`;
+}
 
 export class QuestPlay {
   // g: scene, fx, snd, me, S, mobs, people, send, caption, card, rank, arcade(), town(), id(), touch(), hold(on), leave(), shop(back), number, join, small
@@ -39,7 +45,7 @@ export class QuestPlay {
   }
   news(m) {
     if (m.s === 'go' || m.s === 'late') { this.street(); this.n = m.n; this.wipe(); this.v = null; this.shut?.(); this.boomed = 0; const M = this.M, a = this.arcade(); this.realm(M.realm); a.mod = { ...PLAIN, ...M.mod }; $('#powers').classList.toggle('shut', !['all', 'power'].includes(M.arms)); this.S.gagT = this.n < 4 ? 1e9 : 40; if (m.s === 'go') this.before(m.wait); return; }
-    if (m.s === 'play') { this.turn = 1; this.rank.fresh.length = 0; this.shut?.(true); this.snd.play('horn', 0.6); } // the goal already stands in the corner: nothing over the street
+    if (m.s === 'play') { this.turn = 1; this.look?.(); this.rank.fresh.length = 0; this.shut?.(true); this.snd.play('horn', 0.6); } // the goal already stands in the corner: nothing over the street
     else if (m.s === 'got') { const p = V(...m.at); this.fx.burst(p.clone().setY(p.y + 1.5), '#ffd66b', 60, 9, 0.35, 0.9); this.fx.ring(p, 4, '#ffd66b', 0.7); this.snd.play('chime'); this.caption(m.got >= m.need ? 'That is all of them!' : `${m.got} of ${m.need}`, 1.6); }
     else if (m.s === 'wave') this.caption(`Wave ${m.i} of ${m.of}`, 2.5); else if (m.s === 'step') this.snd.play('chime');
     else if (m.s === 'lamp') { this.snd.play('hit', 0.5); if (m.hp < 40 && m.hp > 30) this.caption('The lamp is going out!', 2); }
@@ -83,7 +89,27 @@ export class QuestPlay {
   get target() {
     const v = this.v, M = this.M; if (!v || v.s !== 'play') return null; const at = p => ({ x: p[0], y: p[1] + 1.5, z: p[2] }), me = this.me.pos, close = list => { let b = null, d = 1e9; for (const p of list) { const q = Math.hypot(p[0] - me.x, p[1] - me.y, p[2] - me.z); if (q < d) { d = q; b = p; } } return b && at(b); };
     if (M.k === 'gates' && this.me.car < 0) { const c = this.car?.(); return c && { x: c.x, y: 1, z: c.z, say: 'Your car' }; } if (M.k === 'guard') return v.p[0] && at(v.p[0]); const open = v.p.filter(p => !p[3]); if (open.length) return M.loose || M.k === 'bombs' ? close(open) : at(open[0]);
-    let b = null, d = 1e9; for (const m of this.mobs.values()) if (m.kind !== 'ally' && (!['boss', 'duel'].includes(M.k) || m === this.S.boss) && (M.k !== 'snipers' || m.kind === 'eye')) { const q = m.pos.distanceTo(me); if (q < d) { d = q; b = m; } } return b && (d > 14 || M.k === 'chase' || M.k === 'snipers') ? { x: b.pos.x, y: b.pos.y + b.h, z: b.pos.z } : null;
+    let b = null, d = 1e9; for (const m of this.mobs.values()) if (m.kind !== 'ally' && (!['boss', 'duel'].includes(M.k) || m === this.S.boss) && (M.k !== 'snipers' || m.kind === 'eye')) { const q = m.pos.distanceTo(me); if (q < d) { d = q; b = m; } } return b && (d > 14 || M.k === 'chase' || M.k === 'snipers') ? { x: b.pos.x, y: b.pos.y + b.h, z: b.pos.z, foot: b.pos.y + 1, moves: M.k !== 'snipers' } : null;
+  }
+  // What to do this very second, seen from where you stand.
+  tip(w, d) {
+    const v = this.v, M = this.M, T = this.touch(), me = this.me, say = s => words(s, T); if (!v || v.s !== 'play' || M.k === 'lesson') return '';
+    const near = kind => { let q = 1e9; for (const m of this.mobs.values()) if (m.kind === kind) q = Math.min(q, m.pos.distanceTo(me.pos)); return q; }, armed = me.ult >= 100 && (M.arms === 'all' || M.arms === 'power');
+    if (M.k === 'roofs') return climb(w, me, T, M.lava ? 'star' : 'flag');
+    if (M.k === 'sky') return w.walk > 9 && me.pos.y < 6 ? `Follow the gold arrows to the star, ${Math.round(w.walk)} m` : say(me.pos.y < 6 ? 'It is right above you: {jump}, and again in the air' : 'Fly into it. In the air, {swing} to go further');
+    if (M.k === 'gates') return me.car < 0 ? say(d > 7 ? `Follow the gold arrows to your car, ${Math.round(w.walk || d)} m` : '{g} to get in') : 'Drive through the big gold ring';
+    if (M.k === 'bombs') return d > 5 ? `Follow the gold arrows to the bomb, ${Math.round(w.walk || d)} m` : 'Stay inside the ring until it is full';
+    if (M.k === 'chase') return d > 25 ? say(`Follow the gold arrows. {run}: he is ${Math.round(d)} m away`) : say('Shoot him: {fire}');
+    if (M.k === 'guard') return d > 22 ? 'Go back! Follow the gold arrows to the lamp' : 'Stay near the lamp. Stop whoever comes close';
+    if (M.k === 'snipers') return w.b && !w.there && d < 75 ? say('He is on the glowing roof. Aim up and shoot, or climb') : 'Follow the gold arrows to the sniper';
+    return '';
+  }
+  // The same, for fights: what beats whoever is closest.
+  advice() {
+    const v = this.v, M = this.M, T = this.touch(); if (!v || v.s !== 'play') return ''; const say = s => words(s, T), close = {}; for (const m of this.mobs.values()) if (m.kind !== 'ally') close[m.kind] = Math.min(close[m.kind] ?? 1e9, m.pos.distanceTo(this.me.pos)); const at = (k, n) => close[k] < n;
+    if (M.k === 'dodge') return at('jumper', 25) ? 'Red circle under you? Run out of it' : 'Keep running. Do not stand still'; if (M.k === 'swarm') return 'Just run over them'; if (!['fight', 'boss', 'duel'].includes(M.k)) return '';
+    if (M.arms === 'sword') return say('Get close. {sword} to swing'); if (this.me.ult >= 100) return T ? 'Your big power is ready: tap the biggest round button' : 'Your big power is ready: press R'; if (M.arms === 'power') return T ? 'Tap the round green buttons as soon as they light up' : 'Press Q and E as soon as they light up';
+    if (close.nurse < 60) return 'Shoot the green nurse first: she heals the others'; if (at('bomber', 14)) return 'Bomber! Shoot him, or back away'; if (at('knight', 16)) return say('Bullets bounce off the shield. {sword}, or get behind him'); if (M.k === 'boss') return 'Keep shooting. Leave the red circles'; if (M.k === 'duel') return 'Keep moving sideways while you shoot'; if (M.dark) return 'Red dots on the round map are enemies'; if (at('splitter', 30)) return 'Two small ones jump out when he falls'; return '';
   }
   map(dot) { const v = this.v; if (v) v.p.forEach((p, i) => { if (!p[3]) dot({ x: p[0], z: p[2] }, this.M.loose || i === v.got || this.M.k === 'bombs' || this.M.k === 'guard' ? '#ffd66b' : '#7d7455', 5); }); }
   // An enemy died to me while a bomber was going off.

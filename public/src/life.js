@@ -18,7 +18,6 @@ export const GOODS = {
   boots: { of: 'Gadgets', n: 'Moon boots', p: 180, max: 1, d: 'A third jump in the air' },
   magnet: { of: 'Gadgets', n: 'Coin magnet', p: 200, max: 1, d: 'A quarter more money for everything' },
   cool: { of: 'Powers', n: 'Cold brew', p: 280, max: 2, d: 'Q and E come back faster' },
-  star: { of: 'Powers', n: 'Lucky star', p: 120, max: 3, d: 'Finishes one job or task for you' },
   ult: { of: 'Powers', n: 'Drama lessons', p: 300, max: 2, d: 'Your big power fills faster' },
 };
 export const priceOf = (k, have = 0) => Math.round(GOODS[k].p * (1 + 0.6 * (GOODS[k].max > 1 ? have : 0)) / 10) * 10;
@@ -47,7 +46,7 @@ export class Life {
   arrive(p, m) {
     const mine = !this.r.versus && m.purse && typeof m.purse === 'object' ? m.purse : {}, n = v => (Number.isFinite(v) ? v : 0); p.cash = Math.max(0, Math.min(9999, Math.floor(n(mine.cash)))); p.gear = {};
     for (const k in GOODS) if (GOODS[k].max) { const v = Math.max(0, Math.min(GOODS[k].max, Math.floor(n(mine.gear?.[k])))); if (v) p.gear[k] = v; }
-    if (!this.r.versus && !m.purse) p.gear.star = 1; // everybody starts with one
+    p.cash = Math.min(9999, p.cash + 120 * Math.max(0, Math.min(3, Math.floor(n(mine.gear?.star))))); // lucky stars finished tasks for money. They are gone, and paid back
     p.agentN = Math.max(0, Math.min(999, Math.floor(n(mine.agent)))); p.agent = null; p.agentT = this.r.time + 25; p.momT = this.r.time + 6; p.love = LOVES.includes(m.love) ? m.love : ''; p.rel = p.love ? (m.dating ? 'love' : 'crush') : ''; p.passT = this.r.time + 40; this.fit(p); p.hp = p.max;
   }
   fit(p) { p.max = this.r.versus ? DUEL_HP : Math.round(HEROES[p.hero].hp * LIFE * (1 + 0.2 * (p.gear.heart || 0))); }
@@ -57,8 +56,6 @@ export class Life {
     const q = this.r.quest; if (!Object.hasOwn(GOODS, k) || p.hp <= 0 || !(q ? q.s !== 'play' : this.shops && SHOPS.some(s => flat(s, p) < 8))) return; const have = p.gear[k] || 0, cost = priceOf(k, have); if (p.cash < cost || (GOODS[k].max && have >= GOODS[k].max)) return this.gear(p);
     p.cash -= cost; if (k === 'soup') p.hp = p.max; else p.gear[k] = have + 1; if (k === 'heart') { const was = p.max; this.fit(p); p.hp += p.max - was; } this.gear(p, k);
   }
-  // A lucky star finishes the crew's task, or (job) one of your own small jobs, which only your browser counts.
-  star(p, job) { if (!p.gear.star || p.hp <= 0 || (!job && !this.task)) return; if (--p.gear.star < 1) delete p.gear.star; this.gear(p, 'star'); if (!job) this.finish(true); }
   spared(p) { if (!p.gear?.spare) return false; delete p.gear.spare; p.hp = Math.round(p.max / 2); p.safeUntil = this.r.time + 2.5; this.gear(p, 'spared'); return true; }
   killed(p, m) { this.pay(p, PAY[m.kind] || 5); }
 

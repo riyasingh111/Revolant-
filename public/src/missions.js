@@ -12,7 +12,7 @@ export const WORLDS = [
 // Words in {braces} become the right key or button.
 export const MISSIONS = [
   { n: 'First day', k: 'lesson', par: 75, goal: 'Learn to move, shoot and fight', how: ['One step at a time. Nobody is in a hurry.', 'Follow the yellow marker.'] },
-  { n: 'Rooftop run', k: 'roofs', need: 5, par: 75, limit: 160, goal: 'Reach 5 rooftop flags', how: ['{jump} twice, then hold it against a wall to climb.', 'In the air, {swing} to fly between buildings.'] },
+  { n: 'Rooftop run', k: 'roofs', need: 5, par: 75, limit: 160, goal: 'Reach 5 rooftop flags', how: ['Gold arrows lead to a glowing building. That is the one.', 'Walk into its wall and {climb}: you go straight up.'] },
   { n: 'Stop that bag', k: 'chase', need: 1, par: 35, limit: 90, goal: 'Catch the thief', how: ['He never stops running. {run} to keep up.', 'Shoot him, or cut him off at a corner.'] },
   { n: 'The Warden', k: 'boss', hp: 0.85, par: 70, goal: 'Beat the Warden', how: ['A red circle means he is about to hit. Get out of it.', 'Your big power {ult} fills while you fight.'] },
 
@@ -21,7 +21,7 @@ export const MISSIONS = [
   { n: 'Keep the light on', k: 'guard', limit: 70, foes: ['husk', 'tiny', 'tiny', 'bomber', 'husk', 'lancer'], second: 'Keep the lamp above half', goal: 'Protect the lamp', how: ['They want the lamp, not you.', 'Stand between it and them until the clock runs out.'] },
   { n: 'Mirror match', k: 'duel', par: 60, goal: 'Beat yourself', how: ['He has your suit, your powers and your temper.', 'Move when he glows: his big power is coming.'] },
 
-  { n: 'The floor is lava', k: 'roofs', lava: true, loose: true, need: 7, par: 60, limit: 130, goal: 'Collect 7 stars without touching the street', how: ['The street burns. Roofs and walls are safe.', 'Fell down? Jump at a wall and hold {jump}.'] },
+  { n: 'The floor is lava', k: 'roofs', lava: true, loose: true, need: 7, par: 60, limit: 130, goal: 'Collect 7 stars without touching the street', how: ['The street burns. Roofs and walls are safe.', 'Fell down? Walk into the nearest wall and {climb}.'] },
   { n: 'Getaway', k: 'gates', need: 8, par: 50, limit: 100, goal: 'Drive through 8 gates', how: ['The street has cooled down. {car} at your car to get in.', 'Gates only count from the driver\'s seat.'] },
   { n: 'Two for one', k: 'fight', foes: [{ splitter: 4 }, { splitter: 5, lancer: 2 }, { splitter: 7 }], par: 80, goal: 'Clear them, and what comes out', how: ['Beat one and two small ones jump out.', 'Save your power for the small ones.'] },
   { n: 'Head nurse', k: 'boss', hp: 0.95, adds: ['nurse'], par: 85, goal: 'Beat the Warden and his nurses', how: ['The green ones heal him.', 'Nurses first. Always.'] },
@@ -31,7 +31,7 @@ export const MISSIONS = [
   { n: 'Giant day', k: 'swarm', need: 110, par: 50, limit: 80, mod: { size: 4.5, sp: 1.25, soft: 0.45 }, goal: 'Stomp 110 small ones', how: ['You are four storeys tall.', 'Just run. Your feet do the work.'] },
   { n: 'Storm duel', k: 'duel', hero: 'galewright', mod: { g: 0.45 }, par: 70, goal: 'Beat Galewright on the moon', how: ['Jumps go very far here. For both of you.', 'Come down on top of him.'] },
 
-  { n: 'Four bombs', k: 'bombs', need: 4, par: 65, limit: 100, foes: ['husk', 'lancer', 'husk', 'jumper'], goal: 'Switch off 4 bombs', how: ['Stand next to a bomb until the ring is full.', 'One clock for all four. Pick your route.'] },
+  { n: 'Four bombs', k: 'bombs', need: 4, par: 65, limit: 120, foes: ['husk', 'lancer', 'husk', 'jumper'], goal: 'Switch off 4 bombs', how: ['Stand next to a bomb until the ring is full.', 'One clock for all four. Pick your route.'] },
   { n: 'Do not get hit', k: 'dodge', arms: 'none', limit: 45, foes: ['lancer', 'jumper', 'lancer', 'jumper', 'tiny'], second: 'Get hit 3 times or less', goal: 'Stay alive for 45 seconds', how: ['No weapons. No powers. Only your feet.', 'Keep moving and keep jumping.'] },
   { n: 'Powers only', k: 'fight', arms: 'power', mod: { cool: 5 }, foes: [{ husk: 8 }, { knight: 4, tiny: 8 }, { splitter: 4, jumper: 4 }], par: 70, goal: 'Win with only your powers', how: ['Gun and sword are off. Powers come back in no time.', '{q}, {e}, and {ult} when it is full.'] },
   { n: 'Overtime', k: 'boss', hp: 1.2, adds: ['bomber', 'bomber'], mod: { sp: 1.35, foe: 1.25 }, par: 80, goal: 'Beat the Warden at double speed', how: ['Everybody is faster. Including him.', 'Blow up bombers next to him: it hurts him too.'] },
@@ -76,7 +76,7 @@ export class Quest {
     const r = this.r, M = (this.set(n), this.M); this.s = 'ready'; this.wait = r.kind === 'solo' ? 0.8 : 9; this.time = this.got = this.falls = this.hits = this.step_ = 0; this.pts = []; this.queue = []; this.lamp = null; this.wave = -1; this.feed = 0; this.i = 0; this.boss = 0;
     for (const m of r.mobs.values()) r.all({ t: 'mdie', id: m.id, k: m.kind, by: 0, p: [r2(m.x), r2(m.y), r2(m.z)] }); r.mobs.clear(); r.delayed = []; r.fields = []; r.rift = null; r.phase = 'calm'; r.timer = 99; r.wave = Math.floor(this.n * 0.6); r.quick = M.mod.foe || 1; r.soft = (M.mod.soft || 1) * (0.85 + this.n * 0.035); this.lives = 2 + Math.max(1, r.players.size);
     const at = this.home; this.need = M.need || 1;
-    if (M.k === 'roofs') { this.pts = this.roofs(at, this.need + (M.lava ? 1 : 0)); if (M.lava) { const s = this.pts.shift(); Object.assign(at, { x: s.x, y: s.y, z: s.z }); } }
+    if (M.k === 'roofs') { this.pts = this.roofs(at, this.need + (M.lava ? 1 : 0), M.lava ? 42 : 17); if (M.lava) { const s = this.pts.shift(); Object.assign(at, { x: s.x, y: s.y, z: s.z }); } }
     if (M.k === 'sky') { let s = at; for (let i = 0; i < this.need; i++) { s = r.life.spot(s, 26, 50); this.pts.push({ x: s.x, y: r2(9 + Math.random() * 20), z: s.z }); } }
     if (M.k === 'gates') { let s = at; for (let i = 0; i < this.need; i++) { s = r.life.spot(s, 42, 66); this.pts.push({ x: s.x, y: 0, z: s.z }); } }
     if (M.k === 'bombs') for (let i = 0; i < 4; i++) { let s; for (let j = 0; j < 14; j++) { s = r.life.spot(at, 30, 95); if (this.pts.every(q => flat(q, s) > 34)) break; } this.pts.push({ x: s.x, y: 0, z: s.z, w: 0 }); }
@@ -92,9 +92,9 @@ export class Quest {
   // Where you come back after a fall: close to where you were, and on a roof when the street burns.
   spot(p) { if (this.M.lava) { const s = [...this.pts].sort((a, b) => flat(a, p) - flat(b, p))[0]; if (s) return { x: s.x, y: s.y, z: s.z }; } const s = this.r.life.spot(p, 8, 26); return { x: s.x, y: 0, z: s.z }; }
   // A trail of rooftops, each a jump or a swing from the last.
-  roofs(from, n) {
+  roofs(from, n, low = 42) { // low: how high the first one may be. Each one after that may be a little higher
     const c = this.r.city, ok = c.buildings.filter(b => b.h > 11 && b.h < 42 && groundAt(c, b.x, b.z, 200) === b.h), out = []; let s = from;
-    for (let i = 0; i < n; i++) { const free = ok.filter(b => !out.some(q => Math.hypot(q.x - b.x, q.z - b.z) < 9)).sort((a, b) => Math.abs(flat(a, s) - 34) - Math.abs(flat(b, s) - 34)), b = free[Math.floor(Math.random() * Math.min(4, free.length))]; out.push(s = { x: r2(b.x), y: r2(b.h), z: r2(b.z) }); } return out;
+    for (let i = 0; i < n; i++) { const far = b => Math.abs(flat(b, s) - 34) + Math.max(0, b.h - low - i * 5) * 2, free = ok.filter(b => !out.some(q => Math.hypot(q.x - b.x, q.z - b.z) < 9)).sort((a, b) => far(a) - far(b)), b = free[i || low > 20 ? Math.floor(Math.random() * Math.min(3, free.length)) : 0]; out.push(s = { x: r2(b.x), y: r2(b.h), z: r2(b.z) }); } return out;
   }
   near(min = 17, max = 33) { const p = any(this.r.alive()) || this.home; return this.r.life.spot(this.lamp && Math.random() < 0.7 ? this.lamp : p, min, max); }
   put(kind, s = this.near(), more) { this.r.spawn(kind, s.x, s.z); const m = [...this.r.mobs.values()].at(-1); Object.assign(m, more); return m; }
@@ -126,7 +126,7 @@ export class Quest {
     if (M.k === 'chase') for (let i = 0; i < this.need; i++) this.put('husk', this.near(20, 40), { run: true, hp: 130 + 50 * r.players.size, max: 130 + 50 * r.players.size });
     if (M.k === 'boss') { const m = this.put('warden', this.near(30, 44)); m.hp = m.max = Math.round(m.hp * M.hp); this.boss = m.id; this.feed = 5; }
     if (M.k === 'duel') { const p = r.alive()[0] || [...r.players.values()][0], hero = M.hero && M.hero !== p?.hero ? M.hero : M.hero ? 'cinderjack' : p?.hero || 'vex', m = this.put('rival', this.near(20, 30), { hero, alias: M.hero ? HEROES[hero].name : 'yourself', ult: 9, rush: 3, turn: 1 }); m.hp = m.max = 300 + 10 * this.n + 160 * (r.players.size - 1); this.boss = m.id; }
-    if (M.k === 'snipers') for (const s of this.roofs(this.home, this.need)) { const m = this.put('eye', s, { cd: 2 + Math.random() * 3 }); Object.assign(m, { x: s.x, y: s.y, z: s.z }); }
+    if (M.k === 'snipers') for (const s of this.roofs(this.home, this.need, 20)) { const m = this.put('eye', s, { cd: 2 + Math.random() * 3 }); Object.assign(m, { x: s.x, y: s.y, z: s.z }); }
   }
   score(s, by) { s.done = 1; this.got++; this.r.all({ t: 'quest', s: 'got', at: [s.x, s.y, s.z], got: this.got, need: this.need, by: by.id }); }
   // First day: walk, shoot, sword, power, and then the real thing.

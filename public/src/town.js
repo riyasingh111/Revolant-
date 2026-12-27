@@ -65,7 +65,7 @@ export class Town {
   momOf(h) { return `${HEROES[h]?.name || 'Hero'}'s mom`; }
   hear(m) {
     switch (m.t) {
-      case 'gear': this.gear = m.gear; this.cash = m.cash; this.me.max = m.max; this.save(); if (m.got === 'spared') { this.caption('Second wind! Do not waste it.', 3); this.fx.ring(this.me.pos, 5, '#ffe27a', 0.8); this.snd.play('chime'); } else if (m.got === 'star') this.snd.play('ult', 0.4); else if (m.got) { this.snd.play('chime'); this.hello = tell('keep.' + (this.at?.who || 'nan'), KEEPER[this.at?.who || 'nan']); } if (!$('#shop').hidden) this.draw(); return true;
+      case 'gear': this.gear = m.gear; this.cash = m.cash; this.me.max = m.max; this.save(); if (m.got === 'spared') { this.caption('Second wind! Do not waste it.', 3); this.fx.ring(this.me.pos, 5, '#ffe27a', 0.8); this.snd.play('chime'); } else if (m.got) { this.snd.play('chime'); this.hello = tell('keep.' + (this.at?.who || 'nan'), KEEPER[this.at?.who || 'nan']); } if (!$('#shop').hidden) this.draw(); return true;
       case 'cash': { const c = $('#cash'), e = el('em', (m.d < 0 ? '-$' : '+$') + Math.abs(m.d)); this.cash = m.n; this.save(); while (c.querySelectorAll('em').length > 2) c.querySelector('em').remove(); c.append(e); setTimeout(() => e.remove(), 1300); if (m.why) this.feed(`${m.why}: ${m.d < 0 ? '-$' : '$'}${Math.abs(m.d)}`); return true; }
       case 'task': this.task(m); return true;
       case 'mom': this.momSays(m); return true;
@@ -84,7 +84,6 @@ export class Town {
     if (m.s === 'on') { this.snd.play('chime'); if (this.job && m.k === 'drive') this.job.trip = 2; if (m.k === 'chore') this.did(m); if (m.k === 'rescue') { if (this.job) this.job.trip = 0; this.caption(`${WHO[m.who]} is free! Go to ${WHO[m.who]}!`, 3); } if (m.at) { const p = V(m.at[0], 1, m.at[1]); this.fx.burst(p, '#ffe27a', 50, 8, 0.35, 0.9); this.fx.ring(p, 5, '#ffe27a', 0.7); } return; }
     this.job = null; if (m.k === 'rescue' && m.s === 'won') this.thanks(m); this.unmark(); this.carry(null); this.line(T.who, m.s === 'won' ? T.won : T.lost, 5, m); this.snd.play(m.s === 'won' ? 'chime' : 'stone', 0.8); if (m.s === 'won') { this.fx.ring(this.me.pos, 8, '#ffe27a', 0.9); this.fx.burst(this.me.pos.clone().setY(this.me.pos.y + 2), '#ffe27a', 90, 11, 0.4, 1.3); }
   }
-  star() { if (this.S.c && this.has('star')) this.send({ t: 'star' }); }
   name(k) { return PALS[k % PALS.length]; }
   quip(m) { const s = QUIPS[m.k][m.n % QUIPS[m.k].length], n = this.name(m.id); if (['yield', 'join'].includes(m.k)) this.after(0.2, () => { this.bubble(m.id, s); this.snd.as('husk', s); if (m.k === 'join') { const o = this.mobs.get(m.id); if (o) { this.fx.ring(o.pos, 4, '#4fd0ff', 0.8); this.snd.play('chime'); } this.feed(`${n} joined your side`); } }); else { this.caption(s, 3.5, m.k === 'off' ? 'A former villain' : n); this.snd.as('husk', s); if (m.k === 'betray') { this.snd.play('horn', 0.6); this.feed(`${n} has changed sides again`); } } }
   whisper(m) {
@@ -212,9 +211,11 @@ export class Town {
     if (c && c.k !== 'chase' && c.p.length) { this.mark(c); this.marks.forEach((k, i) => { const now = c.p[i]; if (c.k === 'chore') { this.chore(k, i, c, now, dt, t); return; } k.g.visible = c.k === 'parcels' ? !c.p[i]?.[2] : c.k === 'hold' || c.k === 'rescue' ? true : i === c.got; if (k.spin) { k.spin.rotation.y = t * 1.5; k.spin.position.y = 1.1 + Math.sin(t * 2 + i) * 0.12; } if (k.hero && k.g.visible) { k.hero.root.rotation.y = Math.atan2(k.x - me.pos.x, k.z - me.pos.z); k.hero.update(dt, t, { anim: c.k === 'drive' || c.k === 'rescue' ? 7 : 0, pitch: 0, speed: 0 }); } }); } else if (this.marks.length) this.unmark();
     const j = this.job; if (j?.trip && (j.trip -= dt) <= 0) { j.trip = 9; if (j.n < j.T.trip.length) this.line(j.T.who, j.T.trip[j.n++], 3.6, j.x); else j.trip = 0; }
   }
+  // Gold arrows to the secret, for whoever wants them.
+  lead() { if (!this.hidden || this.hunt) return false; this.hunt = true; return true; }
   hud() {
     put($('#cash').firstElementChild, '$' + this.cash); const S = this.S, out = [], left = S.role && Math.max(0, S.role.end - performance.now() / 1000);
     if (S.role) out.push(['role', S.role.bad ? `You are the traitor. Take down ${S.role.need - S.role.got} more of your crew (${clock(left)})` : `Somebody here is a traitor. Find them (${clock(left)})`]); if (S.role) out.push(['aim', S.mark ? `Your weapons hurt ${this.people.get(S.mark)?.name || 'a friend'}` : S.touch ? 'Look at a friend, then tap Turn on' : 'Look at a friend and press Y to turn on them']);
-    if (this.secret) out.push(['secret', 'Secret: ' + SECRET[this.secret.k]]); if (S.c && this.has('star')) out.push(['star', `${S.touch ? '' : 'J: '}Stuck? Finish it for us (${this.has('star')})`]); const sig = JSON.stringify(out), box = $('#errand'); if (this.said !== sig) { this.said = sig; box.replaceChildren(...out.map(([k, s]) => { const e = el(k === 'star' ? 'button' : 'p', s, k); if (k === 'star') { e.type = 'button'; e.onclick = () => this.star(); } return e; })); } box.hidden = !out.length; $('#suspect').hidden = !S.role;
+    if (!this.secret) this.hunt = false; if (this.secret) out.push(['secret', 'Secret: ' + SECRET[this.secret.k]]); if (this.hidden && this.secret.k !== 'bug' && !this.hunt) out.push(['star', (S.touch || this.busyJ?.() ? '' : 'J: ') + 'Show me where']); const sig = JSON.stringify(out), box = $('#errand'); if (this.said !== sig) { this.said = sig; box.replaceChildren(...out.map(([k, s]) => { const e = el(k === 'star' ? 'button' : 'p', s, k); if (k === 'star') { e.type = 'button'; e.onclick = () => this.lead(); } return e; })); } box.hidden = !out.length; $('#suspect').hidden = !S.role;
   }
 }
