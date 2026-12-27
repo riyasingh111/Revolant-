@@ -36,8 +36,25 @@ export class FX {
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xffffff, 0, 26, 1.8); l.t = 0; scene.add(l); return l; });
   }
 
+  // ---------- Fire and smoke ----------
+  // One cloud of soft, turning puffs. Each starts as flame in its own colour and cools into smoke.
+  clouds() {
+    const N = this.puffs = 260, g = new THREE.BufferGeometry(); this.pn = 0; this.pd = Array.from({ length: N }, () => ({ t: 1, life: 1 })); for (const [k, s] of [['position', 3], ['look', 4], ['tone', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * s), s));
+    const D = new Uint8Array(4096); let s = 9; for (let i = 0; i < 4096; i++) { s = (s * 16807) % 2147483647; D[i] = s & 255; } const n = new THREE.DataTexture(D, 64, 64, THREE.RedFormat); n.wrapS = n.wrapT = THREE.RepeatWrapping; n.minFilter = n.magFilter = THREE.LinearFilter; n.needsUpdate = true;
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { n: { value: n }, h: { value: 700 } },
+      vertexShader: 'attribute vec4 look,tone;uniform float h;varying vec4 L,T;void main(){L=look;T=tone;vec4 m=modelViewMatrix*vec4(position,1.);float d=-m.z;gl_PointSize=clamp(look.x*h/max(.6,d),0.,h*.75);L.y*=smoothstep(.8,3.5,d);gl_Position=projectionMatrix*m;}',
+      fragmentShader: 'uniform sampler2D n;varying vec4 L,T;float f(vec2 p){return texture2D(n,p).r*.5+texture2D(n,p*2.1+.3).r*.3+texture2D(n,p*4.3).r*.2;}void main(){vec2 p=gl_PointCoord-.5;float r=length(p)*2.;float c=cos(L.z),s=sin(L.z);vec2 q=mat2(c,-s,s,c)*p;float a=f(q*.075+L.z*.37),b=f((q+vec2(-.06,.09))*.075+L.z*.37);float d=smoothstep(1.,.25,r+(a-.5)*1.1);if(d<.004)discard;float sh=clamp(.5+(a-b)*3.,.12,1.);float hot=T.w*smoothstep(.95,.1,r+(a-.4)*.9);vec3 fire=mix(T.rgb*T.rgb*1.6,T.rgb*1.5+vec3(.7,.55,.35),smoothstep(.45,.95,hot))*hot*1.9*(.45+a);vec3 smoke=vec3(.075,.072,.074)*(.3+1.5*sh)+T.rgb*.05*T.w;float k=d*L.y;gl_FragColor=vec4((smoke+fire)*k,k*mix(.92,.35,hot));}' });
+    this.smokeMesh = new THREE.Points(g, m); this.smokeMesh.frustumCulled = false; this.smokeMesh.renderOrder = 7; this.scene.add(this.smokeMesh);
+  }
+  puff(x, y, z, vx, vy, vz, color, size, life, fire = 1, thick = 0.8) { if (!this.pd) this.clouds(); const o = this.pd[this.pn = (this.pn + 1) % this.puffs], c = new THREE.Color(color); Object.assign(o, { x, y, z, vx, vy, vz, r: c.r, g: c.g, b: c.b, size, life, t: 0, fire, thick, a: Math.random() * 6.28, w: (Math.random() - 0.5) * 1.6 }); }
+  // A burnt mark on the road, and lumps of it in the air.
+  scorch(p, r) {
+    this.marks ||= []; let m = this.marks.length > 17 ? this.marks.shift() : null; if (!m) { m = new THREE.Mesh(this.geos.disc, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { k: { value: 1 }, s: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;uniform float k,s;void main(){float r=length(u),a=atan(u.y,u.x);float e=.62+.16*sin(a*5.+s)+.1*sin(a*11.+s*3.)+.06*sin(a*23.);float d=smoothstep(e,e*.25,r)*.86;gl_FragColor=vec4(vec3(.012,.01,.009),d*k);}' })); m.renderOrder = 5; }
+    this.marks.push(m); m.userData.t = 0; m.position.set(p.x, 0.035 + this.marks.length * 0.0008, p.z); m.scale.setScalar(r); m.material.uniforms.s.value = Math.random() * 60; this.scene.add(m);
+  }
+  rubble(p, n, sp) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = new THREE.Vector3(Math.cos(a) * sp * (0.4 + Math.random()), sp * (0.7 + Math.random() * 0.8), Math.sin(a) * sp * (0.4 + Math.random())), q = new THREE.Vector3(p.x, Math.max(0.2, p.y), p.z), s = 0.07 + Math.random() * 0.17, w = Math.random() * 9; const m = this.mesh('rock', this.stone, 1.5 + Math.random() * 0.8, (o, k, dt = 0) => { v.y -= 22 * dt; q.addScaledVector(v, dt); if (q.y < s * 0.6) { q.y = s * 0.6; v.y *= -0.35; v.x *= 0.6; v.z *= 0.6; } o.position.copy(q); if (Math.abs(v.y) > 0.6) o.rotation.set(w + k * 14, w * 2 + k * 9, 0); o.scale.setScalar(s * (k > 0.85 ? (1 - k) / 0.15 : 1)); }, true); m.castShadow = true; } }
   // Into another scene and back. In open space nothing falls and there is no floor.
-  move(scene, free) { for (const o of this.list) { o.m?.removeFromParent(); if (o.m && !o.keepMat) o.m.material.dispose(); } this.list = []; this.life.fill(0); this.scene = scene; this.free = free; scene.add(this.pts, ...this.lights); }
+  move(scene, free) { for (const o of this.list) { o.m?.removeFromParent(); if (o.m && !o.keepMat) o.m.material.dispose(); } this.list = []; this.life.fill(0); for (const m of this.marks || []) m.removeFromParent(); this.marks = []; for (const o of this.pd || []) o.t = o.life; if (this.smokeMesh) scene.add(this.smokeMesh); this.scene = scene; this.free = free; scene.add(this.pts, ...this.lights); }
   spark(x, y, z, vx, vy, vz, color, size = 0.3, life = 0.6, grav = 0) {
     const i = this.i = (this.i + 1) % MAX, j = i * 3, c = this.tc ||= new THREE.Color();
     if (color !== this.lastC) { c.set(color); this.lastC = color; }
@@ -61,6 +78,8 @@ export class FX {
   ring(p, r, color, life = 0.5) { this.mesh('ring', add(col(color, 1.6)), life, (m, k) => { m.position.set(p.x, p.y + 0.12, p.z); m.scale.setScalar(0.3 + r * (1 - Math.pow(1 - k, 3))); m.material.opacity = 1 - k; }); }
   boom(p, r, color) {
     this.mesh('ball', shell(col(color, 1.4), 0.7), 0.35, (m, k) => { m.position.copy(p); m.scale.setScalar(r * (0.25 + 0.75 * Math.sqrt(k))); m.material.opacity = 0.65 * (1 - k); });
+    if (!TOON.value) { const n = Math.min(16, 5 + Math.round(r)), s = Math.min(r, 12); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, q = Math.random(); this.puff(p.x + Math.cos(a) * q * s * 0.25, Math.max(0.3, p.y) + Math.random() * s * 0.15, p.z + Math.sin(a) * q * s * 0.25, Math.cos(a) * s * (0.5 + q), s * (0.25 + Math.random() * 0.5), Math.sin(a) * s * (0.5 + q), color, s * (0.45 + Math.random() * 0.35), 1.2 + Math.random() * 1.6, 1.1, 0.95); }
+      if (!this.free && p.y < 2.5) { this.scorch(p, r * 0.75); this.rubble(p, Math.min(9, 2 + Math.round(r)), 3.5 + s * 0.5); } }
     this.ring(p, r * 1.4, color); this.burst(p, color, 46, r * 2.6, 0.38, 0.7); this.light(p, color, 130, 0.4);
   }
   beam(a, b, color, w = 0.035, life = 0.09) {
@@ -95,6 +114,8 @@ export class FX {
       if (!this.free && this.g[i] > 0 && this.p[j + 1] < 0.05) { this.p[j + 1] = 0.05; this.v[j + 1] *= -0.35; }
       this.c[j] = this.rgb[j] * f * 1.7; this.c[j + 1] = this.rgb[j + 1] * f * 1.7; this.c[j + 2] = this.rgb[j + 2] * f * 1.7; this.s[i] = this.size[i] * (0.5 + 0.5 * f);
     }
+    if (this.pd) { const A = this.smokeMesh.geometry.attributes, P = A.position.array, L = A.look.array, T = A.tone.array; this.smokeMesh.material.uniforms.h.value = this.high || 700; this.pd.forEach((o, i) => { if (o.t >= o.life) { L[i * 4] = L[i * 4 + 1] = 0; return; } o.t += dt; const k = Math.min(1, o.t / o.life), dr = Math.exp(-3.2 * dt); o.vx *= dr; o.vz *= dr; o.vy = o.vy * dr + (this.free ? 0 : 1.6 * dt); o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.a += o.w * dt; P[i * 3] = o.x; P[i * 3 + 1] = o.y; P[i * 3 + 2] = o.z; L[i * 4] = o.size * (0.55 + 1.5 * Math.sqrt(k)); L[i * 4 + 1] = o.thick * Math.min(1, k * 14) * (1 - k) ** 1.4; L[i * 4 + 2] = o.a; T[i * 4] = o.r; T[i * 4 + 1] = o.g; T[i * 4 + 2] = o.b; T[i * 4 + 3] = o.fire * Math.max(0, 1 - k * 3.4); }); for (const n in A) A[n].needsUpdate = true; }
+    for (const m of this.marks || []) { m.userData.t += dt; m.material.uniforms.k.value = Math.max(0, Math.min(1, (16 - m.userData.t) / 5)); m.visible = m.userData.t < 16; }
     for (const n of ['position', 'color', 'size']) this.geo.attributes[n].needsUpdate = true;
     for (const l of this.lights) { l.t = Math.max(0, l.t - dt); l.intensity = l.d ? l.pw * (l.t / l.d) : 0; }
     this.shake = Math.max(0, this.shake - dt * 2.2);

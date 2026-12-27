@@ -149,7 +149,7 @@ function headMaterial(id) {
       // light that enters the skin and leaves warm along the edge of shadow
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90*=mix(.25,.75,vAo*smoothstep(-.115,-.05,vB.y));')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS>0\n{float w=dot(normal,directionalLights[0].direction);float sss=smoothstep(-.4,.12,w)*(1.-smoothstep(.12,.6,w));reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.42,.28)*sss*.045*directionalLights[0].color*(1.-uStone);}\n#endif')
-      .replace('#include <emissivemap_fragment>', `${RIM}totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.45*mix(vAo*smoothstep(-.115,-.03,vB.y)*.6,1.,uToon)+uStone*crk*vec3(2.4,.5,.2);`).replace('#include <opaque_fragment>', FINISH.replace('INKED', '1.') + '\n#include <opaque_fragment>');
+      .replace('#include <emissivemap_fragment>', `${RIM}totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.45*mix(vAo*smoothstep(-.115,-.03,vB.y)*.6,1.,uToon)+uStone*crk*vec3(2.4,.5,.2);`).replace('#include <opaque_fragment>', FINISH.replaceAll('INKED', '1.') + '\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => 'head'; return m;
 }
@@ -202,7 +202,7 @@ function bodyMaterial(id) {
       .replace('#include <normal_fragment_maps>', '{float near=scan?smoothstep(16.,3.5,length(vViewPosition)):smoothstep(9.,1.2,length(vViewPosition));vec3 g=rl.xyz*(bare>.5?.4:(uCrack>.5?1.5:(scan?mix(1.5,.3,uToon):.85)))*near;normal=bend(normal,-vViewPosition,vB,g);float hgt=-.0016*groove-.004*ck;vec2 dh=vec2(dFdx(hgt),dFdy(hgt));vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float d=dot(sx,r1);vec3 o=abs(d)*normal-sign(d)*(dh.x*r1+dh.y*r2);if(dot(o,o)>1e-20)normal=normalize(o);}')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(uR.x,uR.y,B),.48,boot);roughnessFactor=mix(roughnessFactor,.8,shirt);roughnessFactor=bare>.5?.55:roughnessFactor;roughnessFactor=clamp(roughnessFactor+(.5-rl.w)*.22+wear*.1,.08,1.);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(uR.z,uR.w,B)*(1.-boot)*(1.-bare);')
-      .replace('#include <emissivemap_fragment>', `${RIM}totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.42+uLine*ck*1.9+uLine*groove*uGlow*.55*(1.-boot);`).replace('#include <opaque_fragment>', FINISH.replace('INKED', '1.') + '\n#include <opaque_fragment>');
+      .replace('#include <emissivemap_fragment>', `${RIM}totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.42+uLine*ck*1.9+uLine*groove*uGlow*.55*(1.-boot);`).replace('#include <opaque_fragment>', FINISH.replaceAll('INKED', '1.') + '\n#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => (civil ? 'civil' : 'suit'); m.userData.shared = true; bodyMats.set(id, m); return m;
 }

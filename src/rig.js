@@ -32,7 +32,7 @@ function plainMaterial(TOON) {
       .replace('#include <normal_fragment_maps>', '{float near=smoothstep(14.,3.,length(vViewPosition))*(1.-isG);if(near>.001&&isH+isO<.5)normal=bend(normal,-vViewPosition,vB,rl.xyz*near*(isM>.5?.55:mix(1.3,.4,uToon)));}')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vMt.x+(isM>.5?(.55-rl.w)*.5+.22*smoothstep(.45,.75,grime)-.04:(.5-rl.w)*.25),.06,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=isM>.5?min(1.,vMt.y*1.55):vMt.y*.5;')
       .replace('#include <emissivemap_fragment>', RIM + 'totalEmissiveRadiance+=(diffuseColor.rgb*.7+.05)*rimK*.42*vMt.w*(1.-isH*.9)*(1.-isO*.5)+vec3(2.6,.62,.16)*vein*(1.-uToon);')
-      .replace('#include <opaque_fragment>', FINISH.replace('INKED', 'vMt.w') + 'if(vMt.z>.6)outgoingLight=diffuseColor.rgb;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', FINISH.replaceAll('INKED', 'vMt.w') + 'if(vMt.z>.6)outgoingLight=diffuseColor.rgb;\n#include <opaque_fragment>');
   };
   return plain;
 }
