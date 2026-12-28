@@ -1,6 +1,6 @@
 // Riding together: where everybody holds on, and what gets said on the way. Shared by the server and the browser.
 export const SEATS = [[0, 1.4, 0.35], [0, 0.93, -1.45], [0, 1, 1.6]]; // roof, bonnet, boot. The front of a car is -z
-export const seatAt = (c, i) => { const [x, y, z] = SEATS[i] || SEATS[0], s = Math.sin(c.yaw), k = Math.cos(c.yaw); return { x: c.x + x * k + z * s, y, z: c.z - x * s + z * k }; };
+export const seatAt = (c, i) => { const [x, y, z] = c.k === 'rath' ? [[-0.5, 0.67, 0.75], [0.5, 0.67, 0.75], [0, 0.67, 1]][i] || [0, 0.67, 1] : SEATS[i] || SEATS[0], s = Math.sin(c.yaw), k = Math.cos(c.yaw); return { x: c.x + x * k + z * s, y, z: c.z - x * s + z * k }; };
 
 // Whoever drives, then whoever is holding on.
 export const ROAD = [

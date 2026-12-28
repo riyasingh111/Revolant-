@@ -53,9 +53,9 @@ export class QuestPlay {
   }
 
   // ---------- Cards ----------
-  open(build, key) { // one card at a time; the game waits behind it
-    this.shut?.(); const box = $('#brief'); box.className = 'quest'; build(box); box.hidden = false; this.hold(true); const f = e => { if (e.code === 'Tab') return; e.stopPropagation(); if (e.code === 'Escape' && !e.repeat) key('esc'); else if (['Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) (document.activeElement?.closest('#brief button') || box.querySelector('.go'))?.click(); } }; addEventListener('keydown', f, true); box.querySelector('.go')?.focus({ preventScroll: true });
-    this.shut = play => { this.shut = null; removeEventListener('keydown', f, true); clearInterval(this.tick); box.hidden = true; box.className = ''; this.hold(false); };
+  open(build, key, wait = true) { // one card at a time; the game waits behind it
+    this.shut?.(); const box = $('#brief'); box.className = 'quest'; build(box); box.hidden = false; if (wait) this.hold(true); const f = e => { if (e.code === 'Tab') return; e.stopPropagation(); if (e.code === 'Escape' && !e.repeat) key('esc'); else if (['Enter', 'Space'].includes(e.code)) { e.preventDefault(); if (!e.repeat) (document.activeElement?.closest('#brief button') || box.querySelector('.go'))?.click(); } }; addEventListener('keydown', f, true); box.querySelector('.go')?.focus({ preventScroll: true });
+    this.shut = play => { this.shut = null; removeEventListener('keydown', f, true); clearInterval(this.tick); box.hidden = true; box.className = ''; if (wait) this.hold(false); };
   }
   btn(s, f, cls) { const b = el('button', s, cls); b.type = 'button'; b.onclick = f; return b; }
   before(wait) {

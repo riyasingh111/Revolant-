@@ -26,3 +26,20 @@ MediaPipe Pose (lib/pose), Copyright The MediaPipe Authors, Apache License 2.0: 
 Material scans (scans/) from ambientCG.com, CC0 1.0: Fabric085, Leather026, Leather037, Metal049A, Metal063, Bricks105, Asphalt033, Concrete048
 
 Heads (models/head*.bin) from the MakeHuman base mesh and skins (skins/) from the MakeHuman community packs Skins 01 and Skins 02 by callharvey3d, mindfront, cutoff3d, jartur69, onlytheghosts and toigo, CC0 1.0
+
+Voices (voices/) recorded with Kokoro-82M by hexgrad, Apache License 2.0: https://huggingface.co/hexgrad/Kokoro-82M
+
+Music and field recordings (music/)
+Mahayuddh retells parts of the Mahabharata, which tradition attributes to Maharshi Ved Vyas, in our own words.
+The verses are from the Bhagavad Gita (2.3, 2.23, 2.38, 2.47, 4.7, 18.78), the words of Bhagwan Shri Krishna and of Sanjaya.
+The player's hero is invented. Shri Krishna guides and teaches; no one plays Him and no one fights Him.
+The aarti melody and its instruments were written for this game.
+
+Recordings, cut and levelled for the game:
+
+dholA.mp3, dholB.mp3        "Dhol_Tasha_Maharashtra_Urban_2" by prospekt42, CC0 1.0, https://freesound.org/s/712286/
+shankh.mp3                  "Shankh Sound" by rsn267, CC0 1.0, https://freesound.org/s/746592/
+elephant.mp3, elephant2.mp3 "Elephant sound" by ikbenraar, CC0 1.0, https://freesound.org/s/819668/
+horde.mp3                   "Horde War Drums" by William Hector, CC0 1.0, https://opengameart.org/node/176112
+sitar.mp3                   "Chase scene 3/4 Sitar" by bobjt, CC-BY 3.0, https://opengameart.org/node/87911
+                            Licence: https://creativecommons.org/licenses/by/3.0/ (changed: cut to a loop, made mono, levelled)

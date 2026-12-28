@@ -58,7 +58,7 @@ export class Cinema {
     });
   }
   close() {
-    this.on = false; for (const a of this.actors.values()) a.m.dispose(); this.actors.clear(); this.props.visible = false; this.scene.remove(this.glow); this.box.hidden = true; $('#film .pick').hidden = true; document.body.classList.remove('cine', 'filming', 'grief'); this.snd.sad = this.sadBefore; this.star?.removeFromParent(); this.star = null; speechSynthesis?.cancel(); this.world.setRealm(this.back);
+    this.on = false; for (const a of this.actors.values()) a.m.dispose(); this.actors.clear(); this.props.visible = false; this.scene.remove(this.glow); this.box.hidden = true; $('#film .pick').hidden = true; document.body.classList.remove('cine', 'filming', 'grief'); this.snd.sad = this.sadBefore; this.star?.removeFromParent(); this.star = null; this.snd.hush(); this.world.setRealm(this.back);
   }
 
   cut() { // to the next shot
@@ -77,7 +77,7 @@ export class Cinema {
   say(text, who) { $('#film .line').replaceChildren(...(who ? [el('small', who)] : []), text); }
   nextLine() {
     const s = this.shot, l = s.say[++this.line]; this.lineT = 0; this.talking = null;
-    if (l) { const text = this.fill(l[1]); this.say(text, this.label(l[0])); this.lineLen = 1.3 + text.length * 0.062; this.talking = l[0]; speechSynthesis?.cancel(); for (const a of this.actors.values()) a.m.mouth?.stop(); this.snd.as(l[0] === 'other' ? this.cast().me : this.who(l[0]), text, this.actors.get(l[0])?.m.mouth); return; }
+    if (l) { const text = this.fill(l[1]); this.say(text, this.label(l[0])); this.lineLen = 1.3 + text.length * 0.062; this.talking = l[0]; this.snd.hush(); for (const a of this.actors.values()) a.m.mouth?.stop(); this.snd.as(l[0] === 'other' ? this.cast().me : this.who(l[0]), text, this.actors.get(l[0])?.m.mouth); return; }
     if (s.choose && !this.waiting && !s.done) {
       this.waiting = true; document.exitPointerLock?.(); const b = $('#film .pick'); b.hidden = false; b.replaceChildren(...s.choose.map(([label, id, who, reply]) => { const x = el('button', this.fill(label)); x.type = 'button'; x.onclick = () => { b.hidden = true; this.waiting = false; this.pick.last = id; if (id === 'love' || id === 'pip') this.pick.save = id; this.onpick?.(id); if (reply) { this.shot = { ...s, say: [...s.say, [who, reply]], done: true }; this.line--; this.nextLine(); } else this.cut(); }; return x; })); b.firstChild.focus(); return;
     }
@@ -104,7 +104,7 @@ export class Cinema {
     if (kindOf(s) === 'hands' || s.link) { const [a, b] = this.now.filter(q => q.pose === 'handr' || q.pose === 'handl'); if (a && b && Math.random() < dt * 60) this.fx.spark(o.x + (a.x + b.x) / 2, o.y + 0.8, o.z + (a.z + b.z) / 2 - 0.06, (Math.random() - 0.5) * 0.7, 0.8, (Math.random() - 0.5) * 0.7, Math.random() < 0.5 ? '#ffd9a0' : this.tint?.() || '#8feaff', 0.2, 1.1); }
     if (this.star) { this.star.rotation.y = t; this.star.scale.setScalar(1 + Math.sin(t * 3) * 0.25); }
     this.frameCamera(s, t);
-    if (this.waiting) return; const l = s.say[this.line]; if (l ? this.lineT > this.lineLen && (!speechSynthesis?.speaking || this.lineT > this.lineLen + 4) : this.tail && this.t >= (s.sec || 3.2)) { this.tail = false; this.nextLine(); }
+    if (this.waiting) return; const l = s.say[this.line]; if (l ? this.lineT > this.lineLen && (!this.snd.talking || this.lineT > this.lineLen + 4) : this.tail && this.t >= (s.sec || 3.2)) { this.tail = false; this.nextLine(); }
   }
 
   frameCamera(s, t) {

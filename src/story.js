@@ -104,7 +104,7 @@ export class Story {
     this.npc = { m: new Hero(this.d.who), pos: V(s.x, 125, s.z) }; this.scene.add(this.npc.m.root);
     this.say(this.p.fall, 5); this.snd.play('horn'); this.objective = 'Catch ' + this.p.name.split(' ')[0];
   }
-  say(s, sec, ghost) { this.caption(s, sec, this.p.name); this.snd.speak(s, { pitch: ghost ? 0.85 : 1.1, rate: ghost ? 0.78 : 0.98, urgent: true }); }
+  say(s, sec, ghost) { this.caption(s, sec, this.p.name); this.snd.speak(s, { who: this.d.who, volume: ghost ? 0.8 : 1, urgent: true }); }
   letterbox(on) { document.body.classList.toggle('cine', on); }
   choose(opts) { const b = $('#choice'); b.hidden = false; document.exitPointerLock?.(); b.replaceChildren(...opts.map(([s, f]) => { const x = el('button', s); x.type = 'button'; x.onclick = () => { b.hidden = true; f(); }; return x; })); b.firstChild.focus(); }
 
@@ -142,7 +142,7 @@ export class Story {
   home(s, n) { this.d.bond += n; this.d.log.push(['them', s]); this.save(); this.say(s, 5); this.snd.play('chime'); setTimeout(() => { this.end(); this.send({ t: 'hold', s: 6 }); }, 5200); }
   lost() {
     this.phase = 'lost'; this.t = 0; this.grief = 0; this.npc.pos.y = 0.18; this.npc.m.root.rotation.set(-1.52, 0.6, 0); this.fx.burst(this.npc.pos, '#ffffff', 60, 5, 0.3, 1.8, -0.5); this.fx.ring(this.npc.pos, 9, '#ffffff', 1.4);
-    this.snd.sad = true; document.body.classList.add('grief'); this.caption('No. No, no, no.', 5); this.snd.speak('No. No, no, no.', { pitch: 0.7, rate: 0.7, urgent: true }); this.d.state = 'lost'; this.save(); this.send({ t: 'hold', s: 120 });
+    this.snd.sad = true; document.body.classList.add('grief'); this.caption('No. No, no, no.', 5); this.snd.speak('No. No, no, no.', { who: this.hero(), urgent: true }); this.d.state = 'lost'; this.save(); this.send({ t: 'hold', s: 120 });
   }
   afterlife() {
     this.phase = 'bye'; this.t = 0; this.leaving = 0; this.objective = ''; this.place = this.npc.pos.clone(); document.body.classList.remove('grief'); this.letterbox(true); this.realm(3);

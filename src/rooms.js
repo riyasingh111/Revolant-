@@ -26,8 +26,8 @@ const MELEE = { husk: 'a Husk', tiny: 'something very small', splitter: 'a Split
 export class Room {
   constructor(code, kind, versus, game = '') {
     Object.assign(this, { code, kind, versus, players: new Map(), mobs: new Map(), wave: 0, phase: 'calm', timer: 9, rift: null, time: 0, delayed: [], fields: [], scores: [0, 0, 0, 0], realm: 0, realm0: 0, talk: new Map(), joke: Math.floor(Math.random() * 500) });
-    this.cars = game === 'stars' ? [] : city.cars.map(c => ({ ...c, driver: 0, riders: [] }));
-    this.game = game; this.rules = RULES[game]; this.city = city; this.quick = this.soft = 1; this.life = new Life(this); this.duel = new Duel(this); this.bout = [0, 0]; this.rules?.start(this);
+    this.cars = game === 'stars' ? [] : (RULES[game]?.cars?.() || city.cars).map(c => ({ ...c, driver: 0, riders: [] }));
+    this.game = game; this.rules = RULES[game]; this.city = this.rules?.city || city; this.quick = this.soft = 1; this.life = new Life(this); this.duel = new Duel(this); this.bout = [0, 0]; this.rules?.start(this);
   }
   all(m, except) {
     const s = JSON.stringify(m);
@@ -65,7 +65,7 @@ export class Room {
   }
 
   hitMob(p, m, d, kx, ky, kz) {
-    if (this.life.soft(m, d)) return; m.hp -= d; m.aggro = p.id;
+    if (this.life.soft(m, d)) return; if (this.rules?.guard) { const n = this.rules.guard(this, p, m, d); if (n < d) this.all({ t: 'clank', id: m.id, by: p.id }); if (n <= 0) return; d = n; } m.hp -= d; m.aggro = p.id;
     const w = m.kind === 'warden' ? 0.08 : 1;
     m.vx += kx * w; m.vy += ky * w; m.vz += kz * w;
     this.all({ t: 'mhit', id: m.id, d: Math.round(d), by: p.id });

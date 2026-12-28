@@ -78,10 +78,11 @@ Object.assign(HEROES, {
 });
 
 // Each realm lasts two waves, then the city slips into the next one.
-export const REALMS = ['Volthaven', 'The Aurora', 'The World\'s End', 'The Afterlife', 'The Skyline Cup', 'Two Skies', 'Moonfall', 'Neon Rain'];
+export const REALMS = ['Volthaven', 'The Aurora', 'The World\'s End', 'The Afterlife', 'The Skyline Cup', 'Two Skies', 'Moonfall', 'Neon Rain', 'The Golden Plain', 'The Red Dusk'];
 
 // ---------- The big games. Their rules are in games.js ----------
 export const GAMES = {
+  epic: { name: 'Mahayuddh', tag: 'Elephants, chariots, astras', line: 'The great war of the Mahabharata, on an open plain. Bring down the war banners, face Pitamah Bhishma, break the Chakravyuh, outlast Karna, and meet Duryodhana mace to mace. Five chapters, five different battles.' },
   ink: { name: 'Living Ink', tag: 'Draw a power. It comes alive', line: 'Draw anything in the air and it becomes a real power. Throw one drawing into another, yours or a friend\'s, and they fuse. The Copycat steals what you draw.' },
   stars: { name: 'Star Battle', tag: 'Dogfights in open space', line: 'Take a ship up. Shoot down the Returns Department fleet, break the Head Office, then fly through the gate to the next sector.' },
   war: { name: 'City War', tag: 'Two armies, three posts', line: 'Fight beside your own soldiers. Hold posts A, B and C to drain the enemy army before it drains yours.' },
