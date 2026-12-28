@@ -1,3 +1,6 @@
+Voice of the Mahayuddh war shouts, the storyteller and Mom: Riya, who also made this game. All rights reserved.
+The storyteller's and Mom's remaining lines are computer-made with Kokoro-82M.
+
 Mahayuddh retells parts of the Mahabharata, which tradition attributes to Maharshi Ved Vyas, in our own words.
 The verses are from the Bhagavad Gita (2.3, 2.23, 2.38, 2.47, 4.7, 18.78), the words of Bhagwan Shri Krishna and of Sanjaya.
 The player's hero is invented. Shri Krishna guides and teaches; no one plays Him and no one fights Him.
@@ -20,7 +23,6 @@ Heroes, men                 "Male Grunt/Yelling sounds" by HaelDB, https://openg
 Heroes, women               "Female RPG Voice Starter Pack" by cicifyre (Cici Fyre), https://opengameart.org/content/female-rpg-voice-starter-pack
 Heavy falls                 "Female Hurt Grunts & Groans" by AuraVoice, https://opengameart.org/content/female-hurt-grunts-groans
 Villain's laugh             "Maniacal Laughter Pack 1" by AuraVoice, https://opengameart.org/content/maniacal-laughter-pack-1
-Shouts of Mahayuddh, and part of the storyteller and Mom: recorded for this game by its own maker. All rights reserved.
 Announcer                   "Voiceover Pack" and "Voiceover Pack: Fighter" by Kenney (www.kenney.nl), voices Jeffrey M. Smith and Giselle
                             https://opengameart.org/content/voiceover-pack-40-lines
                             https://opengameart.org/content/voiceover-pack-fighter-40-taunts
