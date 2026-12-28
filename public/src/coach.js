@@ -1,5 +1,6 @@
 // The hero screen's teacher: what to do when the camera or microphone is blocked, the body moves with a tick
 // for each one you manage, and the buttons for everybody who plays without a camera.
+import { PORTAL } from './portal.js';
 const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt !== undefined) e.textContent = txt; if (cls) e.className = cls; return e; };
 
 // Drawn as in a mirror: your right hand is on the right. h: the hand comes towards the camera.
@@ -58,7 +59,7 @@ export class Coach {
     for (const [a, b] of rows) keys.append(el('dt', a), el('dd', b));
     const list = el('ul', undefined, 'moves');
     for (const m of MOVES) { const li = el('li'), w = el('div'), nm = P[m.k] ? `${m.n}: ${P[m.k]}` : m.n; li.dataset.k = m.k; w.append(el('b', nm), el('span', m.d)); li.append(figure(m), w); if (this.done.has(m.k)) li.className = 'done'; list.append(li); }
-    this.box.replaceChildren(el('h2', 'How to play'), el('p', 'Follow the gold arrows. The line under them always says what to do next.'), keys, el('h2', 'Moves for the camera'), this.line = el('p', this.score()), list);
+    this.box.replaceChildren(el('h2', 'How to play'), el('p', 'Follow the gold arrows. The line under them always says what to do next.'), keys, ...(PORTAL ? [] : [el('h2', 'Moves for the camera'), this.line = el('p', this.score()), list]));
   }
   score() { const n = this.done.size; return n >= MOVES.length ? 'You know them all. Go and play.' : n ? `${n} of ${MOVES.length} done. Keep going.` : 'Turn on the camera and try them here. Each one gets a tick.'; }
   see(o) {

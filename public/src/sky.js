@@ -84,9 +84,9 @@ export class Sky {
     }); this.belts = new THREE.Group(); this.scene.add(this.belts); this.list = [];
   }
   dust_() { // streaks past, so speed can be felt
-    const R = rng(5), n = this.small ? 260 : 520, p = [], e = []; for (let i = 0; i < n; i++) { const a = [R() * 160, R() * 160, R() * 160]; p.push(...a, ...a); e.push(0, 1); }
+    const R = rng(5), n = this.small ? 420 : 900, p = [], e = []; for (let i = 0; i < n; i++) { const a = [R() * 160, R() * 160, R() * 160]; p.push(...a, ...a); e.push(0, 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('e', new THREE.Float32BufferAttribute(e, 1)); this.du = { c: { value: V() }, v: { value: V() } };
-    this.dust = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.du, vertexShader: 'attribute float e;uniform vec3 c,v;varying float a;void main(){vec3 q=mod(position-c,160.)-80.;float L=length(q);a=(1.-smoothstep(45.,80.,L))*smoothstep(4.,12.,L)*(1.-e*.9);q+=c+(e-.5)*(v*.03+vec3(0.,.12,0.));gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(vec3(.55,.65,.75)*a,1.);}' })); this.dust.frustumCulled = false; this.scene.add(this.dust);
+    this.dust = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: this.du, vertexShader: 'attribute float e;uniform vec3 c,v;varying float a;void main(){vec3 q=mod(position-c,160.)-80.;float L=length(q);a=(1.-smoothstep(45.,80.,L))*smoothstep(4.,12.,L)*(1.-e*.9);q+=c+(e-.5)*(v*.07+vec3(0.,.12,0.));gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(vec3(.8,.95,1.1)*a,1.);}' })); this.dust.frustumCulled = false; this.scene.add(this.dust);
   }
   station_() { // the ring station above Volthaven, always too far to touch
     const R = rng(9), idx = g => { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; }, put = (g, x, y, z) => idx(g.translate(x, y, z));

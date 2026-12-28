@@ -83,12 +83,12 @@ function openGate(r) {
 function nextSector(r) { r.sector = (r.sector + 1) % SECTORS.length; r.gate = null; r.phase = 'calm'; r.timer = 6; r.fields = []; heal(r, 0.5); for (const p of r.players.values()) { p.safeUntil = r.time + 5; p.score += 50; } r.all({ t: 'warp', to: r.sector, at: [0, 0, 150] }); }
 
 const stars = {
-  start(r) { Object.assign(r, { sector: 0, phase: 'calm', timer: 7, gate: null }); },
+  start(r) { Object.assign(r, { sector: 0, phase: 'calm', timer: 14, gate: null }); },
   spawn: r => ({ x: (Math.random() - 0.5) * 60, y: (Math.random() - 0.5) * 20, z: 150 }),
   step(r, dt) {
     if (r.phase === 'calm') {
       r.timer -= dt; if (r.timer > 0 || !r.alive().length) return; if (r.gate) { nextSector(r); return; } // nobody flew in: the gate comes to you
-      r.wave++; r.phase = 'fight'; const boss = r.wave % 3 === 0, n = r.players.size, darts = Math.min(14, Math.round((boss ? 2 : 3) + r.wave * 0.9 + n * 1.4)), guns = Math.min(4, Math.floor(r.wave / 2));
+      r.wave++; r.phase = 'fight'; const boss = r.wave % 3 === 0, n = r.players.size, darts = r.wave === 1 ? 2 + n : Math.min(14, Math.round((boss ? 2 : 3) + r.wave * 0.9 + n * 1.4)), guns = Math.min(4, Math.floor(r.wave / 2));
       r.all({ t: 'wave', n: r.wave, boss, rift: null, realm: r.realm }); const c = middle(r);
       for (let i = 0; i < darts; i++) r.later(1 + i * 0.5, () => { const s = spin(); dart(r, { x: c.x * 0.5 + s.x * 200, y: s.y * 120, z: c.z * 0.5 - Math.abs(s.z) * 220 }); });
       for (let i = 0; i < guns; i++) r.later(2 + i, () => { const s = spin(); put(r, 'gunship', FOES.gunship, c.x + s.x * 230, s.y * 120, c.z + s.z * 230, { dx: -s.x, dy: 0, dz: -s.z, turnT: 0, pitch: 0 }); });

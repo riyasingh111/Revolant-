@@ -42,7 +42,7 @@ export class Sound {
     comp.threshold.value = -24; comp.knee.value = 18; comp.ratio.value = 3.5; comp.attack.value = 0.006; comp.release.value = 0.22; trim.gain.value = 0.62;
     stop.threshold.value = -9; stop.knee.value = 4; stop.ratio.value = 20; stop.attack.value = 0.001; stop.release.value = 0.12; end.gain.value = 1.35;
     const c_ = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const v = (i / 1024 - 1), a = Math.abs(v); c_[i] = Math.sign(v) * (a < 0.6 ? a : 0.6 + 0.35 * Math.tanh((a - 0.6) / 0.35)); } safe.curve = c_; safe.oversample = '2x';
-    this.out.connect(low).connect(top).connect(comp).connect(trim).connect(stop).connect(end).connect(safe).connect(x.destination);
+    this.out.connect(low).connect(top).connect(comp).connect(trim).connect(stop).connect(end).connect(safe).connect(this.gate = x.createGain()).connect(x.destination); this.silence(this.mute);
     this.sfx = x.createGain(); this.sfx.connect(this.out);
     this.music = x.createGain(); this.music.gain.value = 0.34; this.music.connect(this.out);
     // Hall reverb from decaying noise
@@ -56,6 +56,7 @@ export class Sound {
     this.step = 0; this.next = x.currentTime + 0.1;
     setInterval(() => this.sequence(), 60);
   }
+  silence(on) { this.mute = !!on; if (this.gate) this.gate.gain.value = on ? 0 : 1; if (on) globalThis.speechSynthesis?.cancel(); } // the portal's own sound switch, above the volume in the menu
   setVolume(v) { this.vol = v; if (this.x) this.out.gain.value = v * (this.low ? 0.32 : 1); }
   duck(on) { if (this.low === !!on || !this.x) return; this.low = !!on; this.out.gain.setTargetAtTime(this.vol * (on ? 0.32 : 1), this.x.currentTime, on ? 0.05 : 0.45); if (on) this.hush(); }
 
@@ -162,7 +163,7 @@ export class Sound {
   over(j) { if (this.busy !== j) return; clearTimeout(j.timer); this.busy = null; j.mouth?.stop(); if (!this.queue.length) this.dip(false); this.pump(); }
   // Not recorded: sentence by sentence, a question rises, a shout is quicker, a pause is a pause.
   read(j) {
-    const { who, text, mouth, volume } = j; j.timer = setTimeout(() => this.over(j), 2500 + text.length * 110); if (!globalThis.speechSynthesis || !this.voices().length) return;
+    const { who, text, mouth, volume } = j; j.timer = setTimeout(() => this.over(j), 2500 + text.length * 110); if (this.mute || !globalThis.speechSynthesis || !this.voices().length) return;
     const [, pitch, rate] = CAST[who] || CAST.narrator, voice = this.voiceOf(who), kid = who === 'pip' && !/Ana|Maisie/i.test(voice?.name || '') ? 0.32 : 0;
     const bits = [...text.matchAll(/[^.!?\u2026]+[.!?\u2026]*["')]*\s*/g)], parts = bits.length ? bits.map(m => [m[0], m.index]) : [[text, 0]];
     parts.forEach(([p, from], i) => {

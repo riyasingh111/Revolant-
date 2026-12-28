@@ -47,7 +47,7 @@ export class Arcade {
     if (this.game === 'epic') this.epic.draw(); else if (this.game === 'war') { put(u.a.t, String(v.l[0])); put(u.z.t, String(v.l[1])); u.a.s.style.transform = `scaleX(${v.l[0] / 150})`; u.z.s.style.transform = `scaleX(${v.l[1] / 150})`; v.p.forEach(([k, own], i) => { u.p[i].e.className = own > 0 ? 'us' : own < 0 ? 'foes' : ''; u.p[i].u.style.height = Math.abs(k) * 100 + '%'; u.p[i].u.style.background = k > 0 ? OURS : THEIRS; }); }
     else if (this.game === 'jump') { put(u.lives, '♥'.repeat(v.v) + '♡'.repeat(Math.max(0, 3 - v.v))); u.lives.setAttribute('aria-label', v.v + ' lives'); put(u.clock, Math.floor(v.c / 60) + ':' + String(v.c % 60).padStart(2, '0')); u.clock.classList.toggle('low', v.c <= 10 && !v.over); put(u.got, v.s.map(s => (s[3] ? '◆' : '◇')).join('')); put(u.n, v.n + (v.n === 1 ? ' universe crossed' : ' universes crossed')); }
     else if (this.game === 'ink') { u.s.style.transform = `scaleX(${this.pen.pot})`; const k = this.colours(); [...u.hues.children].forEach((e, i) => e.classList.toggle('on', i < k)); u.hues.setAttribute('aria-label', k + ' of 3 colours back'); put(u.book, 'Sketchbook ' + this.pen.found); }
-    else put(u.w, v.w ? 'Wave ' + v.w : '');
+    else put(u.w, (v.w ? 'Wave ' + v.w + ', ' : '') + Math.round(this.me.vel.length()) * 10 + ' km/h');
   }
   colours() { const v = this.v; return !v || (!v.d && !v.f) ? 0 : v.d % 3 || (v.f ? 0 : 3); }
   goal() {

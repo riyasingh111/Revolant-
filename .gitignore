@@ -4,3 +4,7 @@ node_modules/
 *.log
 .claude/settings.local.json
 dist/
+dist-crazy/
+crazygames/*.zip
+crazygames/*.mp4
+crazygames/*.webm

@@ -1,5 +1,6 @@
 // Thumb controls for phones and tablets: a stick that appears under the left thumb,
 // the rest of the screen to look around, and buttons that can be held while looking.
+import { PORTAL } from './portal.js';
 const $ = s => document.querySelector(s), REACH = 54;
 
 export const pad = { x: 0, y: 0, size: 0, run: false };
@@ -37,6 +38,6 @@ export function thumbs(o) {
 
 // Fills the screen and turns it sideways where the browser allows it. iPhones do not; the game works either way up.
 export function fullscreen() {
-  const d = document.documentElement; if (document.fullscreenElement || !d.requestFullscreen) return;
+  const d = document.documentElement; if (PORTAL || document.fullscreenElement || !d.requestFullscreen) return;
   d.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { });
 }

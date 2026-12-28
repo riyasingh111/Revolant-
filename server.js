@@ -41,10 +41,10 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({
   server, path: '/play', maxPayload: 32 * 1024,
-  verifyClient: ({ req }) => { // only pages served by this server may connect
+  verifyClient: ({ req }) => { // only pages served by this server, our own site and CrazyGames may connect
     const o = req.headers.origin;
     if (!o) return true;
-    try { return new URL(o).host === req.headers.host || (process.env.PUBLIC_HOST && new URL(o).host === process.env.PUBLIC_HOST); } catch { return false; }
+    try { const u = new URL(o); if (u.protocol === 'https:' && u.hostname.endsWith('.crazygames.com')) return true; return u.host === req.headers.host || (process.env.PUBLIC_HOST && u.host === process.env.PUBLIC_HOST); } catch { return false; }
   },
 });
 

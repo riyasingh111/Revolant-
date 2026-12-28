@@ -41,6 +41,7 @@ import { QuestPlay, climb } from './quest.js';
 import { Guide } from './guide.js';
 import { onRoad } from './route.js';
 import { Rank } from './rank.js';
+import { PORTAL, portal } from './portal.js';
 
 const $ = s => document.querySelector(s);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -97,7 +98,7 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-const city = indexCity(makeCity()), world = buildWorld(scene, renderer, city), fx = new FX(scene), snd = new Sound();
+const city = indexCity(makeCity()), world = buildWorld(scene, renderer, city), fx = new FX(scene), snd = new Sound(); await portal.start(on => snd.silence(on));
 air = airPass(camera, sceneRT, world.shared, scene.fog, world.sun); composer.insertPass(air, 2); resize();
 world.thunder = () => snd.play('thunder'); if (small) { world.sun.shadow.mapSize.set(1536, 1536); world.reach = 34; }
 const fill = small ? new THREE.PointLight('#ffe6cc', 0, 9, 1.6) : null; if (fill) scene.add(fill); // on a small screen your hero needs to stand out from the street
@@ -505,10 +506,10 @@ const SNAPS = { b: 'bomber', s: 'splitter', t: 'tiny', n: 'nurse', k: 'knight', 
 const SHIPS = ['dart', 'gunship', 'mother'];
 // Star Battle, City War and Universe Jump: the same room and the same friends, other rules.
 function startGame(k) {
-  S.g = null; me.guard = false; if (k === 'stars') { space ||= new Space({ renderer, camera, me, S, people, mobs, keys, mouse, pad, snd, send, hit, caption, number, cross: () => cross(), streak, fx, bodycam, small, calm, id: () => id, hero: () => pick, touch: () => touch }); space.enter(0); scenePass.scene = space.scene; me.ground = true; $('#pad .swing').lastChild.textContent = 'Boost'; }
+  S.g = null; me.guard = false; if (k === 'stars') { space ||= new Space({ renderer, camera, me, S, people, mobs, keys, mouse, pad, snd, send, hit, caption, number, cross: () => cross(), streak, fx, bodycam, small, calm, id: () => id, hero: () => pick, touch: () => touch }); guide.off(); space.enter(0); scenePass.scene = space.scene; me.ground = true; $('#pad .swing').lastChild.textContent = 'Boost'; }
   arcade.start(k); buildPowers(); resize();
 }
-const gameMark = () => { if (S.game !== 'stars') return arcade.target(); if (space.gate) return space.gate.root.position; let b = null, d = 1e9; for (const m of mobs.values()) { const q = m.pos.distanceTo(me.pos); if (q < d) { d = q; b = m.pos; } } return b; };
+const gameMark = () => { if (S.game !== 'stars') return arcade.target(); return space.goal(); };
 // Everything that counts towards your level, whichever mode it happens in.
 function tally(m) {
   if (m.t === 'mdie' && m.by === id) { const o = mobs.get(m.id); rank.s.kill = (rank.s.kill || 0) + 1; if (o?.cut) rank.count('sword'); if (o?.high) rank.count('air'); rank.xp({ warden: 25, rival: 25, mother: 40, copycat: 25, gunship: 6 }[m.k] || 2); rank.check(); quest.chained(); }
@@ -671,12 +672,12 @@ function crewUI() { document.querySelectorAll('.crews').forEach((box, n) => { if
 function shopping() { if (S.menu || S.comic || S.film || !town.enterShop()) return; S.menu = 'shop'; pauseSolo(); mouse.fire = false; keys.clear(); document.exitPointerLock?.(); }
 function menu(on) { $('#shop').hidden = true; if (!S.playing || S.menu === on || (on && (S.comic || S.film))) return; S.menu = on; pauseSolo(); $('#menu').hidden = !on; mouse.fire = false; keys.clear(); if (on) { document.exitPointerLock?.(); drawPeople(); } else lock(); if (!on && S.back) { const f = S.back; S.back = null; f(); } }
 function lock() { if (!touch && S.playing && !S.menu && !S.dead && !S.chat && !S.phone && !S.comic && !S.film) { const r = $('#view').requestPointerLock?.(); r?.catch?.(() => {}); } }
-async function toggleMic() { if (!voice || S.room.kind === 'solo') return; try { send({ t: 'me', mic: await voice.toggle() }); snd.play('ui'); } catch (e) { const w = why(e, 'microphone', await allowed('microphone')); note(w.blocked ? w.s + ' Allow it with the icon beside the web address, then reload.' : w.s); } }
+async function toggleMic() { if (PORTAL || !voice || S.room.kind === 'solo') return; try { send({ t: 'me', mic: await voice.toggle() }); snd.play('ui'); } catch (e) { const w = why(e, 'microphone', await allowed('microphone')); note(w.blocked ? w.s + ' Allow it with the icon beside the web address, then reload.' : w.s); } }
 let camBusy = false;
 const camSay = s => { put($('#camsay'), s); if (S.playing) note(s); };
 const camLabel = () => { put($('#camtoggle'), bodycam.on ? 'Turn off body camera' : 'Turn on body camera'); put($('#camgo'), bodycam.on ? 'Turn off camera' : 'Turn on camera'); $('#cambtn').classList.toggle('on', bodycam.on); $('#cam').hidden = !bodycam.on; document.querySelector('.t6').classList.toggle('on', bodycam.on); };
 async function toggleCam() {
-  if (camBusy) return; camBusy = true; 
+  if (camBusy || PORTAL) return; camBusy = true; 
   if (bodycam.on) { bodycam.stop(); put($('#camsay'), ''); }
   else { put($('#camtoggle'), 'Starting camera...'); put($('#camgo'), 'Starting camera...'); $('#camfix').replaceChildren(); put($('#camsay'), 'Choose Allow when the browser asks.'); try { await bodycam.start(); camSay('Getting body tracking ready. The first time takes a few seconds.'); } catch (e) { console.warn('camera', e); const w = why(e, 'camera', await allowed('camera')); camSay(w.s + (w.blocked && S.playing ? ' Allow it with the icon beside the web address, then reload.' : '')); if (w.blocked) $('#camfix').replaceChildren(blockedCard('Camera', touch)); } }
   camLabel(); camBusy = false;
@@ -687,7 +688,7 @@ const coach = new Coach({ box: $('#coach'), touch: () => touch, hero: () => ({ q
 bodycam.onfit = f => { me.model.setFit(f); send({ t: 'me', fit: f }); snd.play('chime'); camSay(S.playing ? 'Ready. Push your right hand forward to shoot, your left to run, lean to turn.' : 'Ready. Your hero has your build now. Try the moves in the list.'); };
 bodycam.onfail = () => { camLabel(); camSay('Body tracking stopped. Keyboard and mouse still work.'); };
 function phone(on) { if ((on && S.game) || S.phone === on || S.film || (on && story.busy)) return; S.phone = on; pauseSolo(); $('#phone').hidden = !on; keys.clear(); mouse.fire = false; if (on) { document.exitPointerLock?.(); story.draw(); $('#phone-body button')?.focus(); } else lock(); }
-function openChat(crew) { S.chat = crew ? 'crew' : 'all'; const i = $('#say'); i.hidden = false; i.placeholder = crew ? 'Message your crew' : 'Message everyone'; keys.clear(); mouse.fire = false; i.focus(); }
+function openChat(crew) { if (PORTAL) return; S.chat = crew ? 'crew' : 'all'; const i = $('#say'); i.hidden = false; i.placeholder = crew ? 'Message your crew' : 'Message everyone'; keys.clear(); mouse.fire = false; i.focus(); }
 function closeChat(sendIt) { const i = $('#say'); if (sendIt && i.value.trim()) send({ t: 'chat', s: i.value, crew: S.chat === 'crew' }); i.value = ''; i.hidden = true; i.blur(); S.chat = false; }
 
 addEventListener('keydown', e => {
@@ -703,13 +704,13 @@ addEventListener('keydown', e => {
   ({ KeyQ: () => cast('q'), KeyE: () => cast('e'), KeyR: () => cast('r'), KeyF: slash, KeyG: () => { if (!town.recruit()) toggleCar(); }, KeyY: () => town.suspect(), KeyJ: () => { if (guide.help) guide.lift(); else if (!jobs.lead()) town.lead(); }, KeyB: () => { if (S.game === 'ink') pen.begin(); else shopping(); }, KeyT: toggleMic, KeyP: () => phone(true), KeyV: shout, KeyH: () => pair.press(), KeyC: toggleCam, Space: jump, Enter: () => openChat(false), KeyU: () => { e.preventDefault(); openChat(true); }, Escape: () => menu(true) })[e.code]?.();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'KeyB') pen.end(); }); addEventListener('blur', () => { pen.end(false); keys.clear(); mouse.fire = false; });
-addEventListener('mousemove', e => { if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; if (pen.on && !pen.hand) { pen.move(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); return; } const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
+addEventListener('mousemove', e => { mouse.at = document.pointerLockElement || touch ? null : [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2]; if (!S.playing || S.film || S.menu || S.phone || S.dead || touch || !(document.pointerLockElement || e.buttons)) return; if (pen.on && !pen.hand) { pen.move(clamp(e.movementX, -160, 160), clamp(e.movementY, -160, 160)); return; } const s = 0.0016 * +$('#sens').value; turn(clamp(e.movementX, -160, 160) * s, clamp(e.movementY, -160, 160) * s); }); // some mice report a sudden huge jump
 $('#view').addEventListener('mousedown', e => { if (!S.playing || S.menu || S.phone || S.dead || !$('#choice').hidden) return; lock(); if (e.button === 0) mouse.fire = true; if (e.button === 2) { if (S.game === 'ink') pen.begin(); else slash(); } });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.fire = false; if (e.button === 2 && !pen.hand) pen.end(); }); $('#view').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && S.playing && !S.chat && !S.dead && !S.menu && !S.phone && !S.comic && !S.film && !story.busy) menu(true); });
 $('#suspect').onclick = () => town.suspect(); { const SAY = { missions: 'Play the missions together, one after another.', coop: 'Roam the free city on the same side.', versus: 'Hero against hero, crew against crew.', traitor: 'One of you is secretly on the other side.' }, f = () => { const k = $('[name=rule]:checked').value; put($('#rulesay'), SAY[k]); $('#crew-pick').hidden = k !== 'versus'; }; document.querySelectorAll('[name=rule]').forEach(r => { r.onchange = f; }); f(); } $('#phonebtn').onclick = () => phone(true); $('#cambtn').onclick = $('#camgo').onclick = toggleCam; $('#phoneclose').onclick = () => phone(false); $('#realm').onchange = e => { world.setRealm(+e.target.value); };
 $('#resume').onclick = () => menu(false); $('#leave').onclick = () => { leave(); if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); }; $('#again').onclick = () => send({ t: 'respawn' }); $('#mic').onclick = toggleMic; $('#camtoggle').onclick = toggleCam;
-$('#invite').onclick = $('#invitebtn').onclick = async () => { const u = location.origin + location.pathname + '?room=' + S.room.code; if (touch && navigator.share) { try { await navigator.share({ title: 'VOLTHAVEN', text: 'Join my city in Volthaven. Code: ' + S.room.code, url: u }); } catch { } return; } note('Invite link copied. City code ' + S.room.code + '.'); try { await navigator.clipboard.writeText(u); put($('#invite'), 'Link copied'); } catch { put($('#invite'), u); } setTimeout(() => put($('#invite'), 'Copy invite link'), 5000); };
+$('#invite').onclick = $('#invitebtn').onclick = async () => { const u = portal.link(S.room.code) || location.origin + location.pathname + '?room=' + S.room.code; if (touch && navigator.share) { try { await navigator.share({ title: 'VOLTHAVEN', text: 'Join my city in Volthaven. Code: ' + S.room.code, url: u }); } catch { } return; } note('Invite link copied. City code ' + S.room.code + '.'); try { await navigator.clipboard.writeText(u); put($('#invite'), 'Link copied'); } catch { put($('#invite'), u); } setTimeout(() => put($('#invite'), 'Copy invite link'), 5000); };
 $('#vol').value = snd.vol; $('#vol').oninput = e => { snd.setVolume(+e.target.value); store.set('vol', e.target.value); };
 $('#sens').value = store.get('sens', 1); $('#sens').oninput = e => store.set('sens', e.target.value);
 $('#narr').checked = snd.voiceOn; $('#narr').onchange = e => { snd.voiceOn = e.target.checked; store.set('narr', e.target.checked ? '1' : '0'); if (!snd.voiceOn) snd.hush(); };
@@ -745,17 +746,17 @@ $('#gfx').value = gfx; $('#gfx').onchange = e => { gfx = e.target.value; scale =
 // The big games: a card opens a short description and the ways to play it.
 function pickGame(k) {
   const box = $('#gamego'), open = k && (box.hidden || box.dataset.game !== k); document.querySelectorAll('#games [data-game]').forEach(b => b.setAttribute('aria-expanded', !!open && b.dataset.game === k)); box.hidden = !open; if (!open) return; box.dataset.game = k;
-  const n = +store.get('best.' + k, 0) || 0, row = el('div', undefined, 'row'), go = (mode, label, cls) => { const b = el('button', label, cls); b.type = 'button'; b.onclick = () => { const sly = !!box.querySelector('#gamesly')?.checked; pickGame(null); join(mode, { game: k, traitor: sly }); }; return b; }, sly = el('label', undefined, 'gametraitor'); { const c = el('input'); c.type = 'checkbox'; c.id = 'gamesly'; sly.append(c, 'With friends: one of us is a traitor'); } row.append(go('solo', 'Play solo', 'go'), ...(ALONE ? [] : [go('create', 'Host friends'), go('world', 'Join players online')]));
-  box.replaceChildren(el('h2', GAMES[k].name), el('p', GAMES[k].line), ...(n ? [el('p', { stars: `Your best: wave ${n} cleared`, war: `Your best: round ${n} won`, jump: `Your best: ${n} universe${n > 1 ? 's' : ''} in one run`, epic: `Your best: war ${n} won`, ink: `Your best: page ${n}. Sketchbook: ${pen.found}` }[k], 'best')] : []), row, ...(ALONE || k === 'stars' ? [] : [sly])); row.firstChild.focus({ preventScroll: true });
+  const n = +store.get('best.' + k, 0) || 0, row = el('div', undefined, 'row'), go = (mode, label, cls) => { const b = el('button', label, cls); b.type = 'button'; b.onclick = () => { const sly = !!box.querySelector('#gamesly')?.checked; pickGame(null); join(mode, { game: k, traitor: sly }); }; return b; }, sly = el('label', undefined, 'gametraitor'); { const c = el('input'); c.type = 'checkbox'; c.id = 'gamesly'; sly.append(c, 'With friends: one of us is a traitor'); } row.append(go('solo', 'Play solo', 'go'), ...(ALONE ? [] : [go('create', 'Host friends'), ...(PORTAL ? [] : [go('world', 'Join players online')])]));
+  box.replaceChildren(el('h2', GAMES[k].name), el('p', GAMES[k].line), ...(k === 'stars' ? [el('p', touch ? 'Left stick: steer. Hold Fire: lasers. Hold Boost: go fast.' : 'Mouse, or A and D: steer. Space or left click: fire. Shift: boost.', 'best')] : []), ...(n ? [el('p', { stars: `Your best: wave ${n} cleared`, war: `Your best: round ${n} won`, jump: `Your best: ${n} universe${n > 1 ? 's' : ''} in one run`, epic: `Your best: war ${n} won`, ink: `Your best: page ${n}. Sketchbook: ${pen.found}` }[k], 'best')] : []), row, ...(ALONE || k === 'stars' ? [] : [sly])); row.firstChild.focus({ preventScroll: true });
 }
 document.querySelectorAll('#games [data-game]').forEach(b => { b.onclick = () => pickGame(b.dataset.game); });
-$('#name').value = store.get('name', ''); $('#code').value = (new URLSearchParams(location.search).get('room') || '').slice(0, 5).toUpperCase();
+$('#name').value = store.get('name', '') || portal.name; $('#code').value = portal.room || (new URLSearchParams(location.search).get('room') || '').slice(0, 5).toUpperCase();
 document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => join(b.dataset.mode); });
 if (ALONE) { // files only: say so instead of offering buttons that cannot work
   for (const k of ['.t4 > .seg', '#crew-pick', '.t4 .two', '.t4 .join']) $(k).style.display = 'none'; $('#code').value = '';
   $('.t4').append(el('p', 'This version plays solo: the story, the cup and the free city. Playing with friends needs a game server.'));
 }
-$('#play').onsubmit = e => { e.preventDefault(); join($('#code').value ? 'join' : 'world'); };
+$('#play').onsubmit = e => { e.preventDefault(); join($('#code').value || PORTAL ? 'join' : 'world'); };
 if ($('#code').value) { S.guest = true; tab('friends'); $('#msg').textContent = 'Your friend is waiting. Pick a hero, then press Join.'; }
 
 // Portraits are shot once, from the real models, in a tiny studio.
@@ -867,7 +868,7 @@ function tick(dt) {
   if (S.film || !S.playing) { const l = fx.lights[0], q = S.film ? 3.2 : 8; l.color.set('#ffe0bd'); l.position.set(S.film ? -0.9 : -1.9, S.film ? 0.5 : 1.35, S.film ? 0.2 : -0.6).applyQuaternion(camera.quaternion).add(camera.position); l.intensity = q; } // a soft key light beside the lens
   if (small && S.playing && !S.film) { const sh = world.sun.shadow; sh.autoUpdate = false; sh.needsUpdate = (S.odd = !S.odd); } else world.sun.shadow.autoUpdate = true; // half the shadow work on phones
   if (fill) { fill.intensity = S.playing && !S.film ? 9 : 0; if (fill.intensity) fill.position.copy(camera.position).lerp(me.pos, 0.35).setY(me.pos.y + 2.4); }
-  composer.render();
+  composer.render(); portal.playing(S.playing && !S.menu && !S.film && !S.comic && !S.phone && !S.dead);
 }
 if (new URLSearchParams(location.search).has('debug')) window.game = { fx, guide, quest, rank, tab, town, shopping, pen, get space() { return space; }, arcade, join, scene, S, me, mobs, people, cars, keys, mouse, bodycam, snd, tick, comic, cinema, film, startRun, get lights() { return lights; }, get falls() { return falls; }, get ally() { return ally; }, pair, jobs, INTRO, send, leave, gag, page, tune, get level() { return level; }, set level(v) { level = v; best = 0; trial = null; S.tuned = false; slowT = pace = 0; resize(); }, get parcels() { return parcels; }, cast, slash, shoot, story, world, renderer, camera, city, get voice() { return voice; } };
-requestAnimationFrame(frame); dispatchEvent(new Event('volthaven')); Waiting.ready();
+requestAnimationFrame(frame); portal.loaded(); dispatchEvent(new Event('volthaven')); Waiting.ready();
