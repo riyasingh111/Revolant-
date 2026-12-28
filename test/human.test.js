@@ -16,8 +16,13 @@ test('every hero has a real voice for every moment, inside the file', () => {
 test('every word the announcer is asked for exists', () => {
   const asked = new Set(), end = seconds('calls.mp3') + 0.1;
   for (const f of fs.readdirSync(src)) for (const m of fs.readFileSync(new URL(f, src), 'utf8').matchAll(/(?:snd|this)\.call\((.*?)\);/g)) for (const w of m[1].matchAll(/'(\w+)'/g)) asked.add(w[1]);
-  assert.ok(asked.size >= 12, [...asked].join()); for (const w of asked) assert.ok(index.calls[w], 'missing word ' + w);
+  assert.ok(asked.size >= 12, [...asked].join()); for (const w of asked) assert.ok(index.calls[w] || index.shouts[w], 'missing word ' + w);
   for (const [a, n] of Object.values(index.calls)) assert.ok(a + n < end);
+});
+
+test('every shout of Mahayuddh is recorded and used', () => {
+  const code = fs.readFileSync(new URL('epic.js', src), 'utf8'), end = seconds('shouts.mp3') + 0.1; assert.equal(Object.keys(index.shouts).length, 8);
+  for (const [k, [a, n]] of Object.entries(index.shouts)) { assert.ok(a + n < end); assert.ok(code.includes(`'${k}'`), k + ' is never heard'); }
 });
 
 test('nobody shouts at every step or repeats the same shout', () => {

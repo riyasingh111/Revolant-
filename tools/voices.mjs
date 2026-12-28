@@ -2,6 +2,7 @@
 // The model is not part of the game. Install it anywhere else and point at it:
 //   npm install kokoro-js@1.2.1 @breezystack/lamejs          (in a folder of its own)
 //   node tools/voices.mjs <that folder> [part] [parts]       records what is missing; run parts side by side
+// Lines in tools/own-voice.json are a real person, recorded for this game. They are kept as they are.
 //   node tools/voices.mjs list                               writes the list the game reads, and removes lines nobody says any more
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ const out = path.join(import.meta.dirname, '../public/voices'); fs.mkdirSync(out
 // who: [voice, pitch, pace]. Pitch moves the whole voice, so one actor can be several people.
 export const VOICES = {
   narrator: ['am_michael', 0.92, 0.98], tidewire: ['af_bella', 1, 1.04], cinderjack: ['am_fenrir', 1, 1.05], lumoth: ['af_aoede', 1.05, 1.05], basalt: ['am_fenrir', 0.8, 0.92], vex: ['bm_fable', 1, 1], galewright: ['bf_emma', 0.95, 0.96], manyfold: ['am_puck', 1.05, 1.08],
-  husk: ['bm_fable', 1.13, 1.06], warden: ['bm_george', 0.72, 0.9], lancer: ['bm_george', 0.86, 0.96], registrar: ['bm_george', 1.03, 0.94], wren: ['af_heart', 1, 1.03], idris: ['am_michael', 1.03, 1], mika: ['af_kore', 1.02, 1.08], nan: ['bf_isabella', 0.9, 0.9], pip: ['af_sky', 1.22, 1.03], mom: ['af_sarah', 0.97, 1.08], sutradhar: ['hm_omega', 0.94, 0.93],
+  husk: ['bm_fable', 1.13, 1.06], warden: ['bm_george', 0.72, 0.9], lancer: ['bm_george', 0.86, 0.96], registrar: ['bm_george', 1.03, 0.94], wren: ['af_heart', 1, 1.03], idris: ['am_michael', 1.03, 1], mika: ['af_kore', 1.02, 1.08], nan: ['bf_isabella', 0.9, 0.9], pip: ['af_sky', 1.22, 1.03], mom: ['af_sarah', 0.97, 1.08], sutradhar: ['hf_alpha', 0.91, 1],
 };
 
 // How the storyteller says the names of the Mahabharata.

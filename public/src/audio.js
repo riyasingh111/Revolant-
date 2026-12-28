@@ -17,7 +17,7 @@ const LINES = {
 
 // who: [voice, pitch, rate, names to look for first]. Pitch stays near 1: that is where a voice sounds like a person.
 const CAST = {
-  sutradhar: ['m', 0.88, 0.94, ['Prabhat', 'Ravi', 'Rishi', 'Hemant', 'Christopher', 'Daniel', 'George', 'David']],
+  sutradhar: ['f', 0.98, 0.94, ['Neerja', 'Heera', 'Veena', 'Ava', 'Samantha', 'Sonia']],
   narrator: ['m', 0.9, 0.96, ['Christopher', 'Ryan', 'Guy', 'Google UK English Male', 'Daniel', 'George', 'David']],
   tidewire: ['f', 1.02, 1.04, ['Aria', 'Ava', 'Samantha', 'Google US English', 'Zira']], cinderjack: ['m', 0.9, 1.05, ['Andrew', 'Guy', 'Alex', 'Mark']], lumoth: ['f', 1.14, 1.06, ['Neerja', 'Jenny', 'Veena', 'Tessa']], basalt: ['m', 0.72, 0.88, ['William', 'Connor', 'Rishi', 'David']],
   vex: ['m', 1, 1, ['Ryan', 'Thomas', 'Daniel', 'Google UK English Male', 'Mark']], galewright: ['f', 0.86, 0.94, ['Sonia', 'Serena', 'Moira', 'Google UK English Female', 'Hazel']], manyfold: ['m', 1.12, 1.1, ['Eric', 'Brian', 'Liam', 'Alex']],
