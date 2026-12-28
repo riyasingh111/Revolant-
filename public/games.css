@@ -50,3 +50,4 @@ body.touch #games .epic { background-position: center 38%; }
 body.gaming.epic:not(.touch) #caption { top: auto; bottom: 62px; width: min(470px, 36vw); font-size: 21px; line-height: 1.25; font-weight: 600; } .epic #caption small { font-size: 14px; }
 #gamebar.epic .sun { margin-inline: 8px; }
 body.touch.gaming.epic #caption { font-size: 15px; line-height: 1.25; font-weight: 600; } @media (orientation: landscape) { body.touch.gaming.epic #boss { top: 92px; } body.touch.gaming.epic #hud #caption { top: auto !important; bottom: 10px; left: 43%; width: min(300px, 36vw); } } @media (orientation: portrait) { body.touch.gaming.epic #hud #caption { top: calc(var(--t) + 262px) !important; width: 86vw; } }
+.epicwords footer { display: flex; align-items: center; gap: 22px; } .epicwords footer a { color: #ffe9c4; font-size: 16px; padding: 12px 0; }
