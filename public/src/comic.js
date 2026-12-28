@@ -69,14 +69,14 @@ export class Comic {
     // Take the photos first so panels land without a hitch.
     const shots = page.map(p => this.shot(p)); let i = 0;
     return new Promise(done => {
-      const end = ok => { removeEventListener('keydown', key, true); this.open = false; this.box.hidden = true; speechSynthesis?.cancel(); done(ok); };
+      const end = ok => { removeEventListener('keydown', key, true); this.open = false; this.box.hidden = true; this.snd.hush(); done(ok); };
       const step = () => {
         if (i >= page.length) return end(true);
         const p = page[i], f = el('figure', undefined, 'panel ' + p.cam); f.style.setProperty('--bg', p.bg); const im = el('img'); im.src = shots[i]; im.alt = p.cast.map(c => this.nameOf(c[0])).join(' and '); f.append(im);
         if (p.cap) f.append(el('figcaption', p.cap)); if (p.sfx) f.append(el('strong', p.sfx, 'sfx')); if (p.top) f.append(el('b', p.top, 'mt'), el('b', p.bottom, 'mb'));
         const talk = el('div', undefined, 'talk'); (p.say || []).forEach(([who, s], k) => { const c = p.cast.find(q => q[0] === who), b = el('p', undefined, c && c[2] > 0.2 ? 'right' : c && c[2] < -0.2 ? 'left' : k % 2 ? 'right' : 'left'); b.append(el('small', this.nameOf(who)), s); talk.append(b); }); f.append(talk);
         grid.append(f); i++; next.textContent = i >= page.length ? last : 'Next';
-        this.snd.play(p.sfx ? 'boom' : 'paper', p.sfx ? 0.6 : 1); speechSynthesis?.cancel();
+        this.snd.play(p.sfx ? 'boom' : 'paper', p.sfx ? 0.6 : 1); this.snd.hush();
         (p.say || []).forEach(([who, s]) => this.snd.as(this.voice(who), s)); if (p.top) this.snd.as('narrator', p.top + '. ' + p.bottom + '.');
       };
       const key = e => { if (['Space', 'Enter', 'ArrowRight'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) step(); } else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } else if (e.code !== 'Tab') e.stopPropagation(); };

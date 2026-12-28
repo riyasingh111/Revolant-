@@ -55,10 +55,10 @@ export class Pen {
     const colour = m.foe ? THEFT : SHAPES[m.n[0]].hue, root = new THREE.Group(), P = pairs(m.pts), part = this.tube(P, colour, m.size, m.n[0], m.foe); root.add(part.g); root.position.set(...m.at); this.scene.add(root);
     const k = { id: m.id, by: m.by, foe: m.foe, root, parts: [part], P: [P], size: m.size, pos: V(...m.at), tgt: V(...m.at), dir: V(...m.to).sub(V(...m.at)).normalize(), t: 0, on: 0, name: m.name, n: m.n, cat: m.cat }; if (!k.dir.lengthSq()) k.dir.set(0, 0, -1); this.marks.set(m.id, k);
     if (m.foe) { this.cat(m.cat, 'steal'); this.snd.play('horn', 0.5); return; }
-    this.fx.burst(k.pos, colour, 30, 7, 0.3, 0.6, 2); this.fx.light(k.pos, colour, 50, 0.3); this.snd.play('ult', this.hear(k.pos) * 0.35); if (m.by === this.id()) { this.learn(m.n[0]); this.card(m.name, SHAPES[m.n[0]].does, [[P, colour]]); if (!m.join) this.snd.speak(m.name + '!', { pitch: 0.7, rate: 1.05 }); }
+    this.fx.burst(k.pos, colour, 30, 7, 0.3, 0.6, 2); this.fx.light(k.pos, colour, 50, 0.3); this.snd.play('ult', this.hear(k.pos) * 0.35); if (m.by === this.id()) { this.learn(m.n[0]); this.card(m.name, SHAPES[m.n[0]].does, [[P, colour]]); }
   }
   learn(k) { if (this.book.has(k)) return; this.book.add(k); this.store.set('book', [...this.book].join(',')); }
-  cat(id, k) { const s = any(LINES[k]); if (this.mobs.has(id)) this.bubble(id, s); this.snd.speak(s, { pitch: 0.2, rate: 1.1, urgent: k !== 'seen' }); }
+  cat(id, k) { const s = any(LINES[k]); if (this.mobs.has(id)) this.bubble(id, s); this.snd.speak(s, { who: 'husk', urgent: k !== 'seen' }); }
   card(name, does, pics) {
     const box = $('#sketch'), c = $('#sketch canvas'), x = c.getContext('2d'), n = c.width; x.clearRect(0, 0, n, n); x.lineCap = x.lineJoin = 'round';
     for (const [P, hue] of pics) { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), k = n * 0.7 / Math.max(0.05, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2; for (const [w, s, a] of [[16, hue, 0.4], [6, '#fff', 1]]) { x.globalAlpha = a; x.strokeStyle = s; x.lineWidth = w; x.beginPath(); P.forEach((p, i) => { const X = n / 2 + (p[0] - cx) * k, Y = n / 2 - (p[1] - cy) * k; if (i) x.lineTo(X, Y); else x.moveTo(X, Y); }); x.stroke(); } } x.globalAlpha = 1;
@@ -67,7 +67,7 @@ export class Pen {
   fuse(m) {
     const a = this.marks.get(m.a), b = this.marks.get(m.b), at = V(...m.at), mine = m.by.includes(this.id()); if (!a) return; const hues = [a.parts[0].colour, b?.parts[0].colour || a.parts[0].colour];
     if (b) { a.root.add(b.parts[0].g); a.parts.push(b.parts[0]); a.P.push(b.P[0]); b.root.removeFromParent(); this.marks.delete(m.b); } a.big = true; a.n = m.n; a.name = m.name; a.t = 0; for (let i = 0; i < 3; i++) this.fx.after(i * 0.12, () => { this.fx.ring(at, 7 + i * 5, hues[i % 2], 0.8); }); this.fx.boom(at, 6, hues[0]); this.fx.burst(at, hues[1], 120, 16, 0.45, 1.2, 3); if (!this.calm) this.fx.shake = Math.max(this.fx.shake, 0.9 * this.hear(at)); this.snd.play('boom', this.hear(at)); this.snd.play('ult', this.hear(at));
-    const names = m.by.map(i => this.people.get(i)?.name).filter(Boolean); if (mine) { this.learn([...m.n].sort().join('+')); this.card(m.name, m.n[0] === m.n[1] ? SHAPES[m.n[0]].does + ', twice as hard' : SHAPES[m.n[0]].does + ' and ' + SHAPES[m.n[1]].does, a.P.map((P, i) => [P, hues[i]])); } this.caption(m.name + '!', 2.6, names.length > 1 ? names.join(' and ') + ' made' : 'Fusion'); this.snd.speak(m.name + '!', { pitch: 0.35, rate: 0.9, urgent: true });
+    const names = m.by.map(i => this.people.get(i)?.name).filter(Boolean); if (mine) { this.learn([...m.n].sort().join('+')); this.card(m.name, m.n[0] === m.n[1] ? SHAPES[m.n[0]].does + ', twice as hard' : SHAPES[m.n[0]].does + ' and ' + SHAPES[m.n[1]].does, a.P.map((P, i) => [P, hues[i]])); } this.caption(m.name + '!', 2.6, names.length > 1 ? names.join(' and ') + ' made' : 'Fusion');
   }
   zap(m) {
     const k = this.marks.get(m.id), hue = m.foe ? THEFT : k?.parts.at(-1).colour || '#ffffff', from = k?.pos.clone(), to = m.to.map(p => V(...p)), fx = this.fx, at = to[0], h = this.hear(at);

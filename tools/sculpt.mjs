@@ -116,6 +116,42 @@ function handField() {
   };
 }
 
+// ---------- Animals for the battlefield, one unit high at the shoulder, facing -z ----------
+// Joints: 0 body, 1-4 legs (front right, front left, back right, back left), 5-8 the same below the knee, 9 trunk, 10 ear, 11 tail, 12 tusk, 13 mane, 14 hoof.
+const chain = (x, y, z, pts, k) => { let d = 9; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; d = U(d, cone(x, y, z, a[0], a[1], a[2], b[0], b[1], b[2], a[3], b[3]), k); } return d; };
+const TRUNK = [[0, 0.92, -0.7, 0.105], [0, 0.74, -0.82, 0.084], [0, 0.52, -0.86, 0.066], [0, 0.33, -0.85, 0.052], [0, 0.2, -0.9, 0.043], [0, 0.15, -0.99, 0.036]], TUSK = [[0.085, 0.82, -0.7, 0.032], [0.125, 0.67, -0.87, 0.029], [0.12, 0.63, -1.04, 0.021], [0.09, 0.69, -1.17, 0.009]];
+function elephantField() {
+  const p = {}, f = (x0, y, z) => {
+    const x = abs(x0), n = wob(x0 * 0.6, y * 0.6, z * 0.6) * 0.004;
+    let d = ell(x, y, z, 0, 0.74, 0.1, 0.27, 0.27, 0.5); d = U(d, ell(x, y, z, 0, 0.83, -0.22, 0.21, 0.21, 0.24), 0.1); d = U(d, ell(x, y, z, 0, 0.79, 0.4, 0.22, 0.24, 0.23), 0.1); d = U(d, ell(x, y, z, 0, 0.98, 0.08, 0.09, 0.06, 0.4), 0.1);
+    let h = ell(x, y, z, 0, 0.96, -0.55, 0.165, 0.19, 0.19); h = U(h, ball(x, y, z, 0.065, 1.09, -0.55, 0.095), 0.05); h = U(h, ell(x, y, z, 0.095, 0.86, -0.62, 0.075, 0.12, 0.11), 0.05); h = U(h, ell(x, y, z, 0, 0.75, -0.62, 0.055, 0.06, 0.11), 0.05); h = X(h, ell(x, y, z, 0.15, 0.93, -0.68, 0.03, 0.05, 0.05), 0.03); d = U(d, h, 0.1);
+    const tr = chain(x, y, z, TRUNK, 0.03) - 0.0035 * sin(y * 190) * step(0.95, 0.8, y); p.trunk = tr; d = U(d, tr, 0.05);
+    const fl = chain(x, y, z, [[0.15, 0.66, -0.24, 0.13], [0.15, 0.36, -0.25, 0.092], [0.15, 0.06, -0.24, 0.084]], 0.05), bl = chain(x, y, z, [[0.15, 0.66, 0.4, 0.15], [0.15, 0.36, 0.35, 0.098], [0.15, 0.06, 0.41, 0.08]], 0.05), feet = min(ell(x, y, z, 0.15, 0.045, -0.25, 0.1, 0.052, 0.108), ell(x, y, z, 0.15, 0.045, 0.4, 0.096, 0.052, 0.104)); p.leg = min(fl, bl); d = U(d, U(min(fl, bl), feet, 0.03), 0.06); d = max(d, 0.012 - y);
+    const ax = x - 0.275, az = z + 0.4, c = cos(0.75), s = sin(0.75), ex = ax * c + az * s, ez = -ax * s + az * c, ey = y - 0.88, ear = ell(ex, ey + 0.35 * max(0, ex) , ez + 0.35 * ex * ex, 0, 0, 0, 0.17, 0.21, 0.028); p.ear = ear; d = U(d, ear, 0.018);
+    const tail = U(chain(x, y, z, [[0, 0.88, 0.58, 0.028], [0, 0.66, 0.67, 0.018], [0, 0.42, 0.67, 0.014]], 0.02), ell(x, y, z, 0, 0.38, 0.67, 0.022, 0.07, 0.022), 0.02); p.tail = tail; d = U(d, tail, 0.02);
+    p.body = d; const t = chain(x, y, z, TUSK, 0.01); p.tusk = t; return min(d - n, t);
+  }; f.p = p; return f;
+}
+function elephantWeights(f, x, y, z) {
+  f(x, y, z); const p = f.p, W = new Map(); if (p.tusk < 0.004 && p.tusk < p.body) return W.set(12, 1); if (p.tail < 0.012 && z > 0.58) return W.set(11, 1);
+  const ear = step(0.02, 0, p.ear) * step(0.2, 0.32, abs(x)); if (ear > 0.02 && y > 0.6) { W.set(10, ear); W.set(0, 1 - ear); return W; } const tr = step(0.03, 0, p.trunk) * step(0.92, 0.3, y) * step(-0.7, -0.76, z); if (tr > 0.01) { W.set(9, tr); W.set(0, 1 - tr); return W; }
+  const L = step(0.74, 0.5, y) * step(0.1, 0.02, p.leg), k = step(0.42, 0.3, y), j = (z > 0.08 ? 3 : 1) + (x < 0 ? 1 : 0); W.set(0, 1 - L); W.set(j, L * (1 - k)); W.set(j + 4, L * k); return W;
+}
+function horseField() {
+  const p = {}, f = (x0, y, z) => {
+    const x = abs(x0); let d = ell(x, y, z, 0, 0.8, 0.06, 0.155, 0.185, 0.4); d = U(d, ell(x, y, z, 0, 0.8, -0.25, 0.14, 0.18, 0.17), 0.07); d = U(d, ell(x, y, z, 0.05, 0.84, 0.33, 0.12, 0.165, 0.19), 0.07); d = U(d, ell(x, y, z, 0.06, 0.74, -0.36, 0.075, 0.1, 0.08), 0.05);
+    d = U(d, chain(x * 1.45, y, z, [[0, 0.88, -0.3, 0.17], [0, 1.06, -0.46, 0.125], [0, 1.25, -0.57, 0.092]], 0.06), 0.09);
+    let h = chain(x * 1.2, y, z, [[0, 1.28, -0.6, 0.084], [0, 1.18, -0.75, 0.066], [0, 1.06, -0.89, 0.05]], 0.03); h = U(h, ell(x, y, z, 0.02, 1.17, -0.64, 0.042, 0.085, 0.075), 0.03); h = U(h, ell(x, y, z, 0, 1.045, -0.9, 0.044, 0.05, 0.05), 0.02); h = X(h, ball(x, y, z, 0.045, 1.06, -0.94, 0.012), 0.012); h = U(h, ball(x, y, z, 0.056, 1.235, -0.685, 0.02), 0.012); d = U(d, h, 0.035); d = U(d, cone(x, y, z, 0.042, 1.34, -0.565, 0.056, 1.44, -0.57, 0.021, 0.004), 0.012);
+    const a = chain(x, y, z, [[0.09, 0.74, -0.27, 0.088], [0.088, 0.44, -0.29, 0.043], [0.086, 0.14, -0.275, 0.028], [0.086, 0.06, -0.31, 0.034]], 0.018), b = chain(x, y, z, [[0.1, 0.8, 0.33, 0.13], [0.1, 0.56, 0.25, 0.072], [0.094, 0.37, 0.4, 0.04], [0.09, 0.13, 0.37, 0.03], [0.09, 0.06, 0.335, 0.035]], 0.02), kn = ell(x, y, z, 0.088, 0.43, -0.297, 0.042, 0.055, 0.042); p.leg = min(a, b); d = U(d, U(p.leg, kn, 0.02), 0.045);
+    const hoof = max(min(cone(x, y, z, 0.086, 0.07, -0.312, 0.086, 0.0, -0.33, 0.036, 0.054), cone(x, y, z, 0.09, 0.07, 0.334, 0.09, 0.0, 0.315, 0.036, 0.052)), 0.006 - y); p.hoof = hoof; d = min(d, hoof);
+    const mw = 0.004 * sin(z * 150 + y * 60), mane = chain(x * 2.3, y, z, [[0, 1.38, -0.58, 0.035], [0, 1.27, -0.45, 0.062], [0, 1.1, -0.33, 0.066], [0, 0.99, -0.2, 0.035]], 0.03) - mw; p.mane = mane; const tail = chain(x, y, z, [[0, 0.92, 0.49, 0.03], [0, 0.78, 0.6, 0.048], [0, 0.52, 0.64, 0.055], [0, 0.26, 0.62, 0.016]], 0.03) - 0.004 * sin(x0 * 210 + y * 20); p.tail = tail; p.body = d; return min(d, mane, tail);
+  }; f.p = p; return f;
+}
+function horseWeights(f, x, y, z) {
+  f(x, y, z); const p = f.p, W = new Map(), m = min(p.body, p.mane, p.tail); if (p.tail <= m + 1e-5) return W.set(11, 1); if (p.mane <= m + 1e-5) return W.set(13, 1); if (p.hoof < 0.004) return W.set((z > 0.05 ? 7 : 5) + (x < 0 ? 1 : 0), 0.5).set(14, 0.5);
+  const b = z > 0.05, L = step(b ? 0.84 : 0.8, b ? 0.6 : 0.6, y) * step(0.08, 0.01, p.leg), k = b ? step(0.42, 0.33, y) : step(0.48, 0.38, y), j = (b ? 3 : 1) + (x < 0 ? 1 : 0); W.set(0, 1 - L); W.set(j, L * (1 - k)); W.set(j + 4, L * k); return W;
+}
+
 // ---------- File: counts, then positions (float), normals (int8), joints and weights (4 each), how enclosed, triangles ----------
 function save(name, m, weigh) {
   const n = m.P.length / 3, J = new Uint8Array(n * 4), W = new Uint8Array(n * 4), N = new Int8Array(n * 4);
@@ -126,9 +162,11 @@ function save(name, m, weigh) {
 }
 const JOBS = {
   body: o => { const f = bodyField(o), m = mesh(f, axis(-0.86, 0.86, 0.0125), axis(0.005, 1.66, 0.0125, [[0.45, 0.6, 0.0105]]), axis(-0.24, 0.2, 0.011)); return [m, (x, y, z) => bodyWeights(f, x, y, z)]; },
+  elephant: () => { const f = elephantField(); return [mesh(f, axis(-0.52, 0.52, 0.0225), axis(-0.02, 1.26, 0.0225), axis(-1.24, 0.76, 0.0225)), (x, y, z) => elephantWeights(f, x, y, z)]; },
+  horse: () => { const f = horseField(); return [mesh(f, axis(-0.22, 0.22, 0.0165, [[-0.07, 0.07, 0.013]]), axis(-0.02, 1.48, 0.0165), axis(-1, 0.74, 0.0165)), (x, y, z) => horseWeights(f, x, y, z)]; },
   hand: () => [mesh(handField(), axis(-0.075, 0.035, 0.0036), axis(-0.17, 0.045, 0.0038), axis(-0.075, 0.055, 0.0036)), () => new Map([[6, 1]])],
 };
-const ALL = [['body-m', 'body', {}], ['body-f', 'body', { fem: 1 }], ['body-mc', 'body', { civ: 1 }], ['body-fc', 'body', { fem: 1, civ: 1 }], ['hand', 'hand', {}]];
+const ALL = [['body-m', 'body', {}], ['body-f', 'body', { fem: 1 }], ['body-mc', 'body', { civ: 1 }], ['body-fc', 'body', { fem: 1, civ: 1 }], ['hand', 'hand', {}], ['elephant', 'elephant', {}], ['horse', 'horse', {}]];
 
 if (isMainThread) {
   fs.mkdirSync(OUT, { recursive: true }); const only = process.argv.slice(2), todo = ALL.filter(j => !only.length || only.some(o => j[0].startsWith(o))), t0 = Date.now();

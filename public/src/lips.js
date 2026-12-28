@@ -28,14 +28,14 @@ export function shapes(text) {
 export class Mouth {
   constructor() { this.o = this.w = this.p = this.up = 0; this.run = null; this.wait = null; }
   // The line is known, the voice has not started yet. If no voice comes, the mouth speaks anyway.
-  ready(text, sec) { const s = shapes(text); if (!s.list.length) return; this.run = null; this.wait = { ...s, text, rate: s.sec / (sec || Math.max(0.6, text.length * 0.066)), left: 0.7 }; }
+  ready(text, sec) { const s = shapes(text); this.level = null; if (!s.list.length) return; this.run = null; this.wait = { ...s, text, rate: sec ? Math.max(0.2, s.sec - 0.3) / sec : s.sec / Math.max(0.6, text.length * 0.066), left: 0.7 }; }
   start() { if (this.wait) { this.run = { ...this.wait, t: 0, i: 0, real: 0, base: 0 }; this.wait = null; } }
   // The voice has reached this letter.
   sync(at) {
     this.start(); const r = this.run; if (!r) return; const q = r.list.find(s => s.at >= at); if (!q) return;
     if (r.real > 0.5 && q.t > 0.3) r.rate = Math.max(0.5, Math.min(2.4, r.rate * 0.5 + (q.t / r.real) * 0.5)); if (Math.abs(q.t - r.t) > 0.04) r.t = q.t;
   }
-  stop() { this.run = this.wait = null; }
+  stop() { this.run = this.wait = this.level = null; }
   get on() { return !!this.run; }
   step(dt) {
     if (this.wait && (this.wait.left -= dt) < 0) this.start();
@@ -46,6 +46,7 @@ export class Mouth {
         const a = L[i], b = L[i + 1] || a, f = Math.min(1, Math.max(0, (r.t + 0.035 - a.t) / a.d)), k = b.p > 0.5 || a.p > 0.5 ? 0 : f * 0.35; o = a.o + (b.o - a.o) * k; w = a.w + (b.w - a.w) * k; p = a.p; up = a.loud ? 1 : 0;
       }
     }
+    if (r && this.level) { const l = this.level(); o *= l < 0.012 ? 0.1 : Math.min(1.15, 0.45 + l * 5); } // a recording: open as wide as it is loud, shut when it breathes
     const k = 1 - Math.exp(-dt * (p > 0.5 ? 38 : 26)); this.o += (o - this.o) * k; this.w += (w - this.w) * k; this.p += (p - this.p) * k; this.up += (up - this.up) * (1 - Math.exp(-dt * 8)); return this;
   }
 }

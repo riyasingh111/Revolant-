@@ -1,5 +1,6 @@
-// All sound is synthesised here: no samples, so nothing to license.
+// Music and effects are synthesised here. Voices are recordings made with tools/voices.mjs.
 import { tell } from './tell.js';
+import { Spoken } from './spoken.js';
 const LINES = {
   enter: ['Volthaven. The lights are on. The danger is real.', 'Welcome to Volthaven. Try to leave it standing.', 'Another quiet night in Volthaven. That was a joke.', 'The city remembers you. So does the insurance company.', 'You came back. Good. Something else did too.'],
   wave: ['The sky is tearing. Move!', 'A rift has opened. They are coming through!', 'Hold the street. Hold it with everything you have!', 'Here they come. Stand tall!', 'The sky has opened its mouth again!', 'More of them. Fewer of you. Those are the good odds!', 'Somebody left the universe open!', 'This is the part they write songs about. Go!'],
@@ -15,6 +16,7 @@ const LINES = {
 
 // who: [voice, pitch, rate, names to look for first]. Pitch stays near 1: that is where a voice sounds like a person.
 const CAST = {
+  sutradhar: ['m', 0.88, 0.94, ['Prabhat', 'Ravi', 'Rishi', 'Hemant', 'Christopher', 'Daniel', 'George', 'David']],
   narrator: ['m', 0.9, 0.96, ['Christopher', 'Ryan', 'Guy', 'Google UK English Male', 'Daniel', 'George', 'David']],
   tidewire: ['f', 1.02, 1.04, ['Aria', 'Ava', 'Samantha', 'Google US English', 'Zira']], cinderjack: ['m', 0.9, 1.05, ['Andrew', 'Guy', 'Alex', 'Mark']], lumoth: ['f', 1.14, 1.06, ['Neerja', 'Jenny', 'Veena', 'Tessa']], basalt: ['m', 0.72, 0.88, ['William', 'Connor', 'Rishi', 'David']],
   vex: ['m', 1, 1, ['Ryan', 'Thomas', 'Daniel', 'Google UK English Male', 'Mark']], galewright: ['f', 0.86, 0.94, ['Sonia', 'Serena', 'Moira', 'Google UK English Female', 'Hazel']], manyfold: ['m', 1.12, 1.1, ['Eric', 'Brian', 'Liam', 'Alex']],
@@ -27,10 +29,10 @@ const sexOf = v => (HERS.test(v.name) ? 'f' : 'm');
 const fine = v => (/Natural|Neural|Premium/i.test(v.name) ? 3 : /Enhanced|Siri|Google/i.test(v.name) ? 2 : /Microsoft|Samantha|Daniel|Karen|Moira|Serena/i.test(v.name) ? 1 : /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Wobble|Zarvox|eSpeak/i.test(v.name) ? -2 : 0);
 
 export class Sound {
-  constructor() { this.heat = 0; this.last = {}; this.vol = 0.8; this.voiceOn = true; }
+  constructor() { this.heat = 0; this.last = {}; this.vol = 0.8; this.voiceOn = true; this.spoken = new Spoken(); this.queue = []; this.busy = null; }
 
   start() {
-    if (this.x) { this.x.resume(); return; }
+    this.spoken.load(); if (this.x) { this.x.resume(); return; }
     const x = this.x = new AudioContext();
     this.out = x.createGain(); this.out.gain.value = this.vol;
     // The way out: no rumble a small speaker can only rattle at, loud moments pressed together softly, and a rounded ceiling nothing gets past.
@@ -53,7 +55,7 @@ export class Sound {
     setInterval(() => this.sequence(), 60);
   }
   setVolume(v) { this.vol = v; if (this.x) this.out.gain.value = v * (this.low ? 0.32 : 1); }
-  duck(on) { if (this.low === !!on || !this.x) return; this.low = !!on; this.out.gain.setTargetAtTime(this.vol * (on ? 0.32 : 1), this.x.currentTime, on ? 0.05 : 0.45); if (on) speechSynthesis?.cancel(); }
+  duck(on) { if (this.low === !!on || !this.x) return; this.low = !!on; this.out.gain.setTargetAtTime(this.vol * (on ? 0.32 : 1), this.x.currentTime, on ? 0.05 : 0.45); if (on) this.hush(); }
 
   tone(f0, f1, t, vol, type = 'sine', at = 0, dest = this.sfx) {
     const x = this.x; if (!x) return;
@@ -102,7 +104,7 @@ export class Sound {
 
   // Score: percussion, bass and brass come in as the fight heats up.
   sequence() {
-    const x = this.x; if (x.state !== 'running') return;
+    const x = this.x; if (x.state !== 'running' || this.war) return;
     const s16 = 60 / 104 / 4;
     if (this.next < x.currentTime - 0.5) this.next = x.currentTime + 0.05;
     while (this.next < x.currentTime + 0.18) {
@@ -134,20 +136,36 @@ export class Sound {
     if (!v) { const own = all.filter(o => sexOf(o) === sex), best = own.filter(o => fine(o) === fine(own[0])), order = Object.keys(CAST).filter(k => CAST[k][0] === sex); v = best[order.indexOf(who) % (best.length || 1)] || own[0] || all[0] || null; }
     this.given?.set(who, v); return v;
   }
-  // One line, sentence by sentence: a question rises, a shout is quicker, a pause is a pause.
+  // Lines wait their turn, like people. A line the game wrote was recorded beforehand; what a friend types is read by the browser's own voice.
+  get talking() { return !!this.busy || !!globalThis.speechSynthesis?.speaking; }
+  hush() { const j = this.busy; this.busy = null; this.queue = []; if (j) { clearTimeout(j.timer); j.marks?.forEach(clearTimeout); try { j.src?.stop(); } catch { } j.mouth?.stop(); } globalThis.speechSynthesis?.cancel(); this.dip(false); }
   say(who, text, { mouth, urgent, volume = 1 } = {}) {
-    const can = this.voiceOn && !this.low && 'speechSynthesis' in window; mouth ||= this.face?.(who) || null; if (!can) { mouth?.ready(text); return; }
-    if (urgent) speechSynthesis.cancel(); const [, pitch, rate] = CAST[who] || CAST.narrator, voice = this.voiceOf(who), kid = who === 'pip' && !/Ana|Maisie/i.test(voice?.name || '') ? 0.32 : 0; mouth?.ready(text);
+    mouth ||= this.face?.(who) || null; if (urgent) this.hush(); if (!this.voiceOn || this.low) { mouth?.ready(text); return; }
+    (this.queue ||= []).push({ who, text, mouth, volume, at: performance.now() }); if (this.queue.length > 6) this.queue.shift(); if (this.x) this.spoken.get(this.x, who, text); this.pump();
+  }
+  async pump() {
+    if (this.busy) return; let j; do j = this.queue?.shift(); while (j && performance.now() - j.at > 16000); if (!j) return; this.busy = j; j.mouth?.ready(j.text);
+    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]); if (!this.spoken.list) await within(this.spoken.load(), 2000);
+    const info = this.x && this.spoken.has(j.who, j.text), buf = info && await within(this.spoken.get(this.x, j.who, j.text), 3500); if (this.busy !== j) return; if (!buf) { this.read(j); return; }
+    const x = this.x, src = j.src = x.createBufferSource(), g = x.createGain(), ear = x.createAnalyser(), wave = new Float32Array(ear.fftSize = 512); src.buffer = buf; g.gain.value = 1.25 * j.volume; src.connect(ear); src.connect(g).connect(this.out);
+    if (j.mouth) { j.mouth.ready(j.text, info[0]); j.mouth.start(); j.mouth.level = () => { ear.getFloatTimeDomainData(wave); let e = 0; for (const v of wave) e += v * v; return Math.sqrt(e / 512); }; j.marks = []; for (let i = 1; i < info.length; i += 2) j.marks.push(setTimeout(() => this.busy === j && j.mouth.sync(info[i]), info[i + 1] * 1000)); }
+    src.onended = () => this.over(j); j.timer = setTimeout(() => this.over(j), (buf.duration + 1.5) * 1000); this.dip(true); src.start();
+  }
+  over(j) { if (this.busy !== j) return; clearTimeout(j.timer); this.busy = null; j.mouth?.stop(); if (!this.queue.length) this.dip(false); this.pump(); }
+  // Not recorded: sentence by sentence, a question rises, a shout is quicker, a pause is a pause.
+  read(j) {
+    const { who, text, mouth, volume } = j; j.timer = setTimeout(() => this.over(j), 2500 + text.length * 110); if (!globalThis.speechSynthesis || !this.voices().length) return;
+    const [, pitch, rate] = CAST[who] || CAST.narrator, voice = this.voiceOf(who), kid = who === 'pip' && !/Ana|Maisie/i.test(voice?.name || '') ? 0.32 : 0;
     const bits = [...text.matchAll(/[^.!?\u2026]+[.!?\u2026]*["')]*\s*/g)], parts = bits.length ? bits.map(m => [m[0], m.index]) : [[text, 0]];
     parts.forEach(([p, from], i) => {
       const ask = /\?/.test(p), shout = /!/.test(p), slow = /\u2026|\.\.\./.test(p), u = new SpeechSynthesisUtterance(p.replace(/\b[A-Z]{2,}\b/g, w => w.toLowerCase())), wave = Math.sin((from + text.length) * 2.7) * 0.035; // capitals would be spelled out
       Object.assign(u, { voice, lang: voice?.lang || 'en-US', volume: volume * Math.min(1, this.vol + 0.12), pitch: Math.max(0.5, Math.min(1.6, pitch + kid + wave + (ask ? 0.05 : shout ? 0.06 : 0))), rate: rate * (shout ? 1.05 : slow ? 0.88 : 1) + wave * 0.6 });
-      u.onstart = () => { if (!i) mouth?.start(); else mouth?.sync(from); this.dip(true); }; u.onboundary = e => { if (e.name !== 'sentence') mouth?.sync(from + e.charIndex); }; u.onend = u.onerror = () => { if (i === parts.length - 1) { mouth?.stop(); this.dip(false); } }; (this.keep ||= new Set()).add(u); setTimeout(() => this.keep.delete(u), 30000); // browsers forget lines nobody holds on to
+      u.onstart = () => { if (this.busy !== j) return; if (!i) mouth?.start(); else mouth?.sync(from); this.dip(true); }; u.onboundary = e => { if (e.name !== 'sentence' && this.busy === j) mouth?.sync(from + e.charIndex); }; u.onend = u.onerror = () => { if (i === parts.length - 1) this.over(j); }; (this.keep ||= new Set()).add(u); setTimeout(() => this.keep.delete(u), 30000); // browsers forget lines nobody holds on to
       speechSynthesis.speak(u);
     });
   }
-  dip(on) { if (!this.x) return; clearTimeout(this.dipT); this.music.gain.setTargetAtTime(on ? 0.12 : 0.34, this.x.currentTime, on ? 0.08 : 0.5); if (on) this.dipT = setTimeout(() => this.dip(false), 8000); }
-  speak(s, { urgent, volume, who = 'narrator' } = {}) { if (!urgent && 'speechSynthesis' in window && speechSynthesis.speaking) return; this.say(who, s, { urgent, volume }); }
+  dip(on) { if (!this.x || this.dipped === on) return; this.dipped = on; const t = this.x.currentTime; this.music.gain.setTargetAtTime(on ? 0.12 : 0.34, t, on ? 0.08 : 0.5); this.sfx.gain.setTargetAtTime(on ? 0.62 : 1, t, on ? 0.06 : 0.3); }
+  speak(s, { urgent, volume, who = 'narrator' } = {}) { if (!urgent && this.talking) return; this.say(who, s, { urgent, volume }); }
   // The announcer. Returns the line so it can be shown as a subtitle.
   announce(k, gap = 0) {
     const now = performance.now() / 1000;

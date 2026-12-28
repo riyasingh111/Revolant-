@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 4870;
 // Local only by default. Set HOST=0.0.0.0 when you host it for other people.
 const HOST = process.env.HOST || '127.0.0.1';
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.bin': 'application/octet-stream' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm', '.json': 'application/json', '.bin': 'application/octet-stream', '.mp3': 'audio/mpeg' };
 const packed = new Map(); // compressed copies of text and models, by path and time of last change
 const MOUNTS = [
   ['/lib/three/', path.join(ROOT, 'node_modules/three/build')],

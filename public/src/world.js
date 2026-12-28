@@ -20,7 +20,7 @@ const uNoise = (() => { const R = rng(4711), t = new THREE.DataTexture(Uint8Arra
 // Skip a flash light's whole calculation on pixels it does not reach (most of them, most of the time).
 { const c = THREE.ShaderChunk, k = c.lights_fragment_begin, i = k.indexOf('RE_Direct( directLight', k.indexOf('PointLight pointLight;')); if (i > 0) c.lights_fragment_begin = k.slice(0, i) + 'directLight.color *= 5. / max( 5., max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) );\n if ( directLight.visible ) ' + k.slice(i); }
 const RU = { uNoise, uSnow: { value: 0 }, uPale: { value: 0 }, uCrack: { value: 0 }, uTime: { value: 0 }, uWet: { value: 1 }, uRelief: RELIEF, uPhoto: PHOTO };
-const WET = [1, 0.35, 0.5, 0, 0, 1, 0, 1];
+const WET = [1, 0.35, 0.5, 0, 0, 1, 0, 1, 0, 0];
 const REALM = [
   { sky: [1, 0, 0, 0], fog: 0x59606e, den: 0.0036, sun: 0xffbd86, si: 5.2, a: 0x8fb4e0, b: 0x3a3230, hi: 0.62, u: [0, 0, 0] },
   { sky: [0, 1, 0, 0], fog: 0x12313a, den: 0.0042, sun: 0x9fd8ff, si: 1.6, a: 0x5aa79c, b: 0x2c3654, hi: 0.8, u: [1, 0, 0] },
@@ -30,6 +30,8 @@ const REALM = [
   { sky: [0.5, 0.12, 0.75, 0], fog: 0x4a2c4c, den: 0.0025, sun: 0xffa0b4, si: 2.6, a: 0x8674b0, b: 0x4a2a34, hi: 0.5, u: [0, 0, 0.3] },
   { sky: [0, 0, 0, 0], fog: 0x07080c, den: 0.0012, sun: 0xfff6ea, si: 3.4, a: 0x4a5f96, b: 0x22222a, hi: 0.22, u: [0, 0.55, 0] },
   { sky: [0.22, 0, 0.55, 0], fog: 0x3a1040, den: 0.0062, sun: 0xff5fc0, si: 1.7, a: 0x4a7cff, b: 0x7a1c66, hi: 1.05, u: [0, 0, 0] },
+  { sky: [0.42, 0, 0, 0], day: 0.42, fog: 0xb98f63, den: 0.0024, sun: 0xffcf90, si: 3.9, a: 0xa9bacb, b: 0x86643f, hi: 0.6, u: [0, 0, 0] },
+  { sky: [1, 0, 0.12, 0], fog: 0x8a4a34, den: 0.0028, sun: 0xff8a4c, si: 4.2, a: 0x9a7f8c, b: 0x6a3c26, hi: 0.75, u: [0, 0, 0] },
 ];
 
 function skyMesh() {
@@ -345,13 +347,14 @@ export function buildWorld(scene, renderer, city) {
     keep(inst(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.5, 1.5) }), strips)); twin.visible = false;
   };
   let flash = 0, nextFlash = 14, realm = 0; const cc = new THREE.Color(), v4 = new THREE.Vector4();
+  const things = scene.children.filter(o => o !== sky && !o.isLight && o !== sun.target);
   return {
-    get realm() { return realm; },
+    things, get realm() { return realm; },
     setRealm(i) { if (i !== realm) { realm = i; light(i); if (i === 5) second(); } },
     loom(y) { loom = y; }, // how close the second city hangs
     snap() { snap = true; }, // change realm at once instead of drifting
     ambient(fx, f) { // snow, embers or drifting petals around the player
-      if (!realm) return; if (realm === 7) return; for (let k = 0; k < (realm === 1 ? 4 : 2); k++) { const x = f.x + (Math.random() - 0.5) * 44, z = f.z + (Math.random() - 0.5) * 44; if (realm === 1) fx.spark(x, f.y + 5 + Math.random() * 12, z, 1.5, -2, 0.6, '#dff2ff', 0.13, 4, 2.6); else if (realm === 2) fx.spark(x, f.y + Math.random() * 3, z, 0, 3 + Math.random() * 3, 0, '#ff8a4a', 0.15, 3, -2); else if (realm === 4) { if (k) fx.spark(x, f.y + 3 + Math.random() * 7, z, 2.4, -0.6, 0.8, '#ff9fc0', 0.17, 3.5, 0.35); } else fx.spark(x, f.y + Math.random() * 9, z, 0.6, 0.4, 0.3, '#fff0c4', 0.2, 4, -0.25); }
+      if (!realm || realm >= 7) return; for (let k = 0; k < (realm === 1 ? 4 : 2); k++) { const x = f.x + (Math.random() - 0.5) * 44, z = f.z + (Math.random() - 0.5) * 44; if (realm === 1) fx.spark(x, f.y + 5 + Math.random() * 12, z, 1.5, -2, 0.6, '#dff2ff', 0.13, 4, 2.6); else if (realm === 2) fx.spark(x, f.y + Math.random() * 3, z, 0, 3 + Math.random() * 3, 0, '#ff8a4a', 0.15, 3, -2); else if (realm === 4) { if (k) fx.spark(x, f.y + 3 + Math.random() * 7, z, 2.4, -0.6, 0.8, '#ff9fc0', 0.17, 3.5, 0.35); } else fx.spark(x, f.y + Math.random() * 9, z, 0.6, 0.4, 0.3, '#fff0c4', 0.2, 4, -0.25); }
     },
     sun, shared: RU, sky: REALM, close: false,
     thunder: null,

@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { lines } from '../tools/lines.mjs';
+import { keyOf } from '../public/src/spoken.js';
 import { shapes, Mouth } from '../public/src/lips.js';
 import { MOVES, made, why, fixes } from '../public/src/coach.js';
 import { onRoad, clear, route } from '../public/src/route.js';
@@ -20,6 +23,17 @@ test('the mouth runs with the voice, catches up with it, and always shuts', () =
   for (let i = 0; i < 200; i++) m.step(0.033); assert.equal(m.on, false); assert.ok(m.o < 0.02);
   m.ready('No voice came.'); for (let i = 0; i < 40; i++) m.step(0.033); assert.ok(m.run, 'speaks without a voice too');
   m.ready('Odd: 12 \u2026 ?!'); m.start(); m.stop(); m.ready('   '); m.ready('');
+});
+
+test('every line in the game has a recording, and no two share a name', () => {
+  const dir = new URL('../public/voices/', import.meta.url), all = lines(), list = JSON.parse(fs.readFileSync(new URL('list.json', dir), 'utf8')); assert.ok(all.length > 2000); assert.equal(new Set(all.map(l => keyOf(...l))).size, all.length);
+  assert.deepEqual(all.filter(l => !list[keyOf(...l)]).slice(0, 5), [], 'record them with tools/voices.mjs');
+  for (const l of all) { const k = keyOf(...l), [sec, ...marks] = list[k]; assert.ok(fs.statSync(new URL(k + '.mp3', dir)).size > 1000); assert.ok(sec > 0.2 && sec < 30, l[1]); for (let i = 0; i < marks.length; i += 2) assert.ok(marks[i] < l[1].length && marks[i + 1] < sec + 0.1); }
+});
+
+test('a recorded mouth opens with the sound and shuts when it breathes', () => {
+  const m = new Mouth(); let loud = 0.15, most = 0; m.ready('Father has gone far away', 2); m.level = () => loud; m.start(); for (let i = 0; i < 20; i++) { m.step(0.033); most = Math.max(most, m.o); } assert.ok(most > 0.3);
+  loud = 0; for (let i = 0; i < 8; i++) m.step(0.033); assert.ok(m.o < 0.12, 'shut in a pause'); m.stop(); assert.equal(m.level, null);
 });
 
 test('every body move is named, drawn and recognised', () => {
