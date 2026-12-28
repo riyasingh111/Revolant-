@@ -1,0 +1,103 @@
+// Everything the city says between fights: small stories, secret messages, shopkeepers and villains with regrets.
+export const TASK = {
+  drive: [
+    { who: 'nan', title: 'Nan\'s Bingo Run', goal: ['Get a car and pick up Nan', 'Drive Nan to bingo'], open: ['Bingo started ten minutes ago and the bus has been eaten.', 'Bring a car. Nothing sporty. Well, a bit sporty.'], trip: ['Overtake him! He took my parking space in 1987!', 'I have a sherry in this handbag and I am not afraid to use it.', 'Is that a villain? Wave. It is only polite.', 'You drive like your grandfather. He was a sailor.'], won: 'Two minutes early! Here, petrol money. Do not tell your mother.', lost: 'I have missed the first house. I am not cross. I am writing it down.' },
+    { who: 'pip', title: 'The Volcano', goal: ['Get a car and pick up Pip', 'Drive Pip to the science fair'], open: ['I built a volcano and the fair starts NOW and it is already making a noise!', 'Please bring a car! A fast one! With a bucket!'], trip: ['Do not brake! It does not like braking!', 'It is meant to smoke. I think. Is it meant to smoke?', 'My teacher said no real lava. She did not say it BEFORE.', 'If I win I get a voucher! For BOOKS! It is a trap!'], won: 'FIRST PRIZE! And the hall needs a new roof! Best day ever!', lost: 'It went off in the street. It was beautiful. The street is not.' },
+    { who: 'mika', title: 'Live In Five', goal: ['Get a car and pick up Mika', 'Drive Mika to the radio station'], open: ['I am on air in five minutes and I am standing next to a dustbin.', 'Get me to the station. I will tell the whole city you are handsome.'], trip: ['Traffic report: we ARE the traffic.', 'Say hello to the listeners! No, do not say THAT!', 'I have done whole shows from worse cars. Not many.', 'Turn left! I mean, coming up next, a left turn!'], won: 'And we are live! This next song goes out to the maniac who drove me here.', lost: 'They played whale noises for an hour. It was our best show this year.' },
+  ],
+  parcels: [
+    { who: 'wren', title: 'Lost Property', goal: 'Find what the tram lost', open: ['The back doors opened on the bend, and now half my tram is in the street.', 'Four bags. One of them is ticking. It is probably an alarm clock.'], won: 'All four! And it WAS an alarm clock. I have been awake since.', lost: 'Never mind. Somebody out there has a very nice accordion now.' },
+    { who: 'idris', title: 'House Calls', goal: 'Collect the medical bags', open: ['Our van met a giant foot. The foot won.', 'Four medical bags, all over the district. Please hurry. The plasters are in one of them.'], won: 'You have just made a waiting room very happy. Well. Less unhappy.', lost: 'We managed with tea towels and optimism. Mostly tea towels.' },
+    { who: 'nan', title: 'The Secret Recipe', goal: 'Find the four recipe pages', open: ['The wind has taken my recipe book. The WIND, or that woman from number nine.', 'Four pages. Do not read page three. Page three is personal.'], won: 'You read page three. I can see it on your face. Sit down.', lost: 'Then the city will never have gravy like that again. I hope you are happy.' },
+  ],
+  hold: [
+    { who: 'mika', title: 'The Last Antenna', goal: 'Stay by the antenna', open: ['They want my antenna! It is the only station that plays requests!', 'Stand next to it and look expensive. I just need half a minute. Or so.'], won: 'Still broadcasting! That noise you hear is me kissing the antenna.', lost: 'Off the air. For now I will be shouting out of a window.' },
+    { who: 'idris', title: 'Quiet Please', goal: 'Guard the field hospital', open: ['I have set up a clinic in the road, because of course I have.', 'Keep them off me while I work. And please fight QUIETLY.'], won: 'Everybody is breathing. Even him. He is one of theirs, but he said sorry.', lost: 'We moved everyone in time. The good chairs are gone. I liked those chairs.' },
+    { who: 'pip', title: 'Fort Pip', goal: 'Defend Fort Pip', open: ['I built a FORT! And now there are BAD GUYS at my fort!', 'There is a password but I forgot it, so just stand near it!'], won: 'FORT PIP STANDS! You are a General now. You get a biscuit.', lost: 'They sat on it. My FORT. This means war, tomorrow, after school.' },
+  ],
+  chase: [
+    { who: 'wren', title: 'Stop That Trolley', goal: 'Catch the ticket thief', open: ['He took my ticket machine! Who steals a ticket MACHINE?', 'He is running! He is quite good at it! After him!'], won: 'Got it! He had printed himself nine hundred day passes. I respect that.', lost: 'He got away. He is now legally allowed on every tram until 2060.' },
+    { who: 'nan', title: 'The Cardigan Job', goal: 'Get Nan\'s washing back', open: ['A husk has gone off with my washing. The GOOD cardigan is in there.', 'He is wearing it, isn\'t he. I can tell from your voice. GET HIM.'], won: 'It has stretched. Never mind. It looked better on him. Do not repeat that.', lost: 'I see it on the news now. He wears it to work.' },
+    { who: 'pip', title: 'Homework Heist', goal: 'Catch the homework thief', open: ['A villain ate my homework! No, wait, he is CARRYING it!', 'Nobody will EVER believe me! Catch him! Get a photo!'], won: 'You saved it! Oh. I got two out of ten. Can he have it back?', lost: 'My teacher said "a villain, really?" and then one walked past the window.' },
+  ],
+  race: [
+    { who: 'mika', title: 'Midnight Mile', goal: 'Hit every light', open: ['Listeners want a race, so I have drawn a route on the city. In real paint.', 'Six lights. Car, cape, whatever you have. Go go GO!'], won: 'What a finish! The crowd goes wild! The crowd is a man with a dog!', lost: 'So close! In the sense that the lights were in the same city as you.' },
+    { who: 'idris', title: 'Blue Light Run', goal: 'Clear the ambulance route', open: ['I need every light on this road green, and the lights have stopped listening.', 'Six of them. Touch each one. There is a baby on the way and it is impatient.'], won: 'It is a girl! They named her after you. Your REAL name. Do not ask how.', lost: 'She was born in the lift. Mother, child and lift are doing well.' },
+    { who: 'wren', title: 'Beat the Tram', goal: 'Beat the number 7', open: ['My depot says no hero can beat the number 7 on a dry evening.', 'I have bet a whole week of sandwiches on you. Do not brake.'], won: 'YES! Cheese and pickle for EVERYONE!', lost: 'I am eating plain bread until Friday. I am not bitter. The bread is.' },
+  ],
+};
+
+TASK.chore = [
+  { who: 'mom', title: 'Feed The Cow', goal: ['Pick up the hay', 'Feed Daisy the cow', 'Take the milk to Mom'], open: ['You can save the city AFTER you have fed Daisy. She has been looking at me.', 'The hay is down the road. Yes, we have a cow. We have ALWAYS had a cow. You never listen.'], trip: ['Not so fast! Daisy does not like being rushed!', 'Talk to her nicely. She remembers what you said about beef.'], won: 'Fresh milk! See? That took two minutes. The apocalypse can wait two minutes.', lost: 'Never mind. Daisy ate my curtains. I hope the city was worth it.' },
+  { who: 'mom', title: 'Rain Is Coming', goal: 'Bring in the washing', open: ['It is going to RAIN and my good sheets are all over the district!', 'Four of them! And do not wipe your sword on the pink one! AGAIN!'], trip: ['Fold it! FOLD it! Who raised you?', 'Is that a boot print? Is that YOUR boot print?'], won: 'Dry! And folded! Badly! I am so proud I could cry.', lost: 'Soaked. All of it. You are wearing wet pants tomorrow, hero.' },
+  { who: 'mom', title: 'It Is Bin Day', goal: ['Pick up the first bag', 'Pick up the second bag', 'Put it all in the bin'], open: ['It is BIN DAY. You had ONE job, and it was not saving the universe.', 'Two bags. They have been in the sun. Hold your breath, dear.'], trip: ['Do not swing it! IT IS LEAKING!', 'A villain just crossed the street to avoid you. Good.'], won: 'Lovely. Now wash your hands. With soap. I will know.', lost: 'The bin men have gone. We live with the bag now. It has a name.' },
+  { who: 'mom', title: 'The Great Escape', goal: 'Catch the hens', open: ['WHO left the gate open? The hens are in the ROAD!', 'Four hens! Do not shoot them! Use your HANDS, like a normal person!'], trip: ['Cut them off! Think like a hen!', 'You fight giants and you cannot catch BRENDA?'], won: 'All four! Brenda says sorry. She is not sorry. Look at her.', lost: 'They have taken the tram. The TRAM. Brenda had a ticket.' },
+];
+TASK.rescue = [ // {n}: the one who was taken
+  { who: 'love', title: 'Stolen', goal: ['Stop the villain carrying {n}', 'Get to {n}'], open: ['Excuse me! I am being KIDNAPPED! And I had plans tonight!', 'He smells of printer ink! HURRY!'], trip: ['He is going left! LEFT! I get carsick!', 'You are very rude! No, I will NOT hold on tighter!'], won: 'You came! My shoe is somewhere on Third Street, but you came!', lost: 'I bit him and walked home. Where WERE you?' },
+  { who: 'love', title: 'Bad Date', goal: ['Free {n} from the villain', 'Get to {n}'], open: ['Hello! Small problem! I am over a shoulder!', 'He says I am bait. BAIT! I have a degree!'], trip: ['Mind the lamp post! MIND THE LAMP POST!', 'We have passed that bakery twice. He is LOST!'], won: 'My hero. Do not let it go to your head. Fine, a little bit.', lost: 'He got tired and put me down. We talked. He wants to be a florist.' },
+  { who: 'love', title: 'Express Delivery', goal: ['Catch the one who took {n}', 'Get to {n}'], open: ['They stuck a LABEL on me! It says "Fragile"! I am NOT fragile!', 'Come quickly! He is trying to post me!'], trip: ['I can see you! You run funny! It is very sweet!', 'He just asked for a signature! From ME!'], won: 'Returned to sender! And look at you, all out of breath. Cute.', lost: 'Not enough stamps. They sent me back. I am a bit offended.' },
+];
+// Afterwards, one more line, depending on what you are to each other.
+export const AFTER = {
+  crush: ['So... coffee some time? When nobody is on fire?', 'You did all that for me? I do not even know if you like ME. Do you?', 'I would hug you, but you are covered in villain. Oh, never mind. Come here.', 'My friends will never believe this. Can we take a picture?'],
+  love: ['I knew it would be you. It is always you.', 'You are late for dinner. I saved you the good half.', 'Next time, let them kidnap somebody heavier.', 'Hold my hand. No, the clean one.'],
+  friend: ['That was the BEST DAY OF MY LIFE! Can they do it again?', 'I was not scared! I was a bit scared! Do not tell Nan!'],
+};
+// Somebody walks past: what they say, what you say, and what your mother says if she is near.
+export const PASS = {
+  crush: {
+    chore: [['Oh! Hi! Is that... a chore?', 'This? No. This is hero stuff. Very secret. MOO.', 'Is THIS the one from the photo under your pillow?'], ['You smell... interesting today.', 'It is a new perfume. It is called Barn.', 'Such a lovely face! Come for dinner! Do you eat? You look like you eat!'], ['Aww. You help your mom?', 'What? No! Who? I have never seen that woman before.', 'I can HEAR you!'], ['Wow. The great hero. With a bucket.', 'It is a... tactical bucket.', 'Stand up straight, they are LOOKING!']],
+    mom: [['Was that your mom? With a slipper?', 'No. That was... my manager.'], ['I saw nothing. I saw all of it.', 'Please forget everything. Except my hair.'], ['She has a great arm, your mom.', 'You should see her with a frying pan.'], ['Did she just feed you in the middle of a fight?', 'It was a very important sandwich.']],
+    idle: [['Hey! You are that hero! You have something in your teeth.', 'It is a bullet. I caught it. With my teeth. Casually.'], ['Nice jump earlier. Did you mean to hit that sign?', 'Yes. The sign knows what it did.'], ['Oh, it is you! I was just walking past. For the third time.', 'Me too! I live here! In the air! What am I saying?'], ['Good luck today! Not that I was watching!', 'Say something cool. Say something cool. "You too!" Oh no.'], ['Your cape is stuck in your belt.', 'It is the fashion. In space.'], ['Do you ever take a night off?', 'For you? I could ask the villains nicely.']],
+  },
+  love: {
+    chore: [['Look at you, all domestic. I am taking a photo.', 'Delete that. I have a reputation.', 'Send it to ME!'], ['I brought you a hot drink. And moral support. Mostly the drink.', 'You are the best thing in this whole street.', 'Finally! Somebody who brings a FLASK! Marry this one!'], ['Your mom has you well trained.', 'I fight gods. I am not brave enough to say no to her.', 'Smart child.']],
+    mom: [['She got you good. Here, drink this.', 'My ear is still ringing. I love her. I am afraid of her.'], ['I called her. Sorry. You were losing.', 'You called my MOM?'], ['I want to be her when I grow up.', 'Please do not buy slippers.']],
+    idle: [['I was passing. All right, I was worried. Drink this.', 'You crossed a war zone to bring me tea?'], ['You forgot your lunch. Again. And your phone. And me.', 'I would never forget lunch.'], ['Kiss for luck. Quick, before something explodes.', 'Worth every explosion.'], ['Home by ten? Eleven? Before the world ends?', 'Whichever comes first.'], ['You have been amazing today. You also have soup on your chest.', 'It is not soup. Let us say it is soup.']],
+  },
+};
+
+// Your secret contact. The messages come in this order and then start again, a little more tired.
+export const AGENT = [
+  ['Agent. You do not know me. I know you. You left your window open.', 'Good work. This message will now destroy itself. Any second. It does that sometimes.'],
+  ['They have a list, agent. Your name is on it. Spelled wrong.', 'You are quick. The last one took all day and stopped for chips.'],
+  ['Someone inside the Returns Department is helping us. I call them the Mole. They hate it.', 'The Mole says thank you. Also: "Please stop calling me the Mole."'],
+  ['Trust nobody. Not your friends. Not the pigeons. ESPECIALLY not the pigeons.', 'Clean work. A pigeon saw you, but I have spoken to it.'],
+  ['The Registrar keeps a second notebook. In it: every hero, and what they are afraid of. Yours says "small talk".', 'We have a page of the notebook now. It is mostly drawings of cats. Good cats.'],
+  ['I am closer than you think. I have ALWAYS been closer than you think. Wear a scarf.', 'Your country thanks you. So does your neck.'],
+  ['One more job and you may ask me one question. Do not waste it on "who are you".', 'You asked who I am. Honestly. Did you eat today?'],
+  ['Last one, agent. After this you will know my face.', 'It is me, love. It is Nan. Somebody had to run this city. There is soup.'],
+];
+export const SECRET = { roof: 'Get up on the marked roof', stash: 'Pick up the case. Let nobody see you', bug: 'Stand close to the marked villain and plant the bug' };
+export const GONE = ['Our target has been... retired. I will find you another.', 'You were meant to FOLLOW him, agent. Not that.', 'That one will not be talking. Stand by.'];
+
+export const PALS = ['Norman', 'Linda from Returns', 'Unit 12', 'Kevin', 'The Intern', 'Big Susan', 'Clive', 'Little Dennis'];
+export const QUIPS = {
+  yield: ['Wait! WAIT! I hate this job!', 'I give up! They do not even pay for parking!', 'Stop! I have been thinking about my life!', 'Hands up! Look! Both of them!', 'Is your side hiring?', 'I only came for the free lanyard!'],
+  join: ['I am a good guy now! How does it work? Do I get a cape?', 'Right. Who are we hitting? Oh. Steve. Sorry, Steve.', 'I have waited YEARS to switch sides.', 'Do you people have lunch breaks?', 'I know where they keep the biscuits. All of them.', 'My mother is going to be so confused.'],
+  off: ['Fine! I will join the circus!', 'Nobody? Really? Rude.', 'I am going home. Tell them I died bravely.', 'I will be at the pub if anyone changes their mind.'],
+  bye: ['This has been lovely. I am off to open a bakery.', 'My shift is over. Same time tomorrow?', 'I have learned so much. Mostly ducking.', 'I got the job at the library! Goodbye, violence!'],
+  betray: ['Sorry! They offered me DENTAL!', 'Nothing personal! They found my browser history!', 'Surprise! I am bad again! I feel terrible about it!', 'They gave me a chair with WHEELS!'],
+};
+export const DRONE = ['Beep. That one was mine.', 'I have four propellers and no regrets.', 'Low battery. Just kidding. Imagine, though.', 'Gary sees all. Gary judges some.', 'Did you know I was a toaster?', 'Target acquired. Target rude.', 'I would like a tiny hat.'];
+export const KEEPER = {
+  nan: ['You look thin. Buy something.', 'No refunds. No swearing. Wipe your feet.', 'For you, dear, full price.', 'The soup is hot, and so is that car. I saw nothing.'],
+  pip: ['Everything here is safe! Mostly! Do not press the red one!', 'I made this one MYSELF! Stand back a bit!', 'It works nine times out of eight!', 'Buy two and I will tell you what it does!'],
+};
+export const POOR = ['You are a little short. In money, I mean.', 'Come back when you have saved more people.', 'I accept coins, notes, and heroic deeds with a receipt.'];
+export const ROLE = {
+  bad: ['You work for them now. Smile.', 'Tonight, you are the villain. Your friends do not know.', 'Congratulations. You are the worst.'],
+  good: ['One of you works for the other side.', 'Somebody here is lying. It might be the quiet one.', 'There is a traitor in the crew. Count your friends.'],
+  oops: ['Innocent. That was an innocent person. Awkward.', 'Wrong one! Say sorry! Say it LOUDER!', 'That was your actual friend.'],
+};
+
+// Your hero's mother. in: she arrives. bonk: the slipper meets the hero. slap: she turns on the villains. bye: she leaves. foe: what they say.
+export const MOM = {
+  in: ['WHO did this to my baby? And why are YOU bleeding on a clean street?', 'I felt it. In my knee. My knee said, "Your child is being an idiot."', 'You told me you were at the LIBRARY!', 'I was in the bath! IN THE BATH! And I had to run here!', 'One evening. I ask for ONE evening without a rift.', 'Is that blood? Is that YOUR blood? Do you know how much that suit cost?', 'I raised you for nine months and then all those other years, for THIS?', 'I left rice on the stove for you. If it burns, everybody here burns.', 'Do not "Mom" me. Stand up straight.', 'Your cousin is a dentist. A DENTIST. Nobody throws HIM through a window.', 'I saw you on the news. You were not even wearing a jacket!', 'Forty-one missed calls. FORTY-ONE.'],
+  hero: { tidewire: 'Eleven years in cold water, and NOT ONCE with a towel!', cinderjack: 'You are on FIRE again! What did I say about fire in the street?', lumoth: 'Nine thousand moths and not one of them can call an ambulance?', basalt: 'Look at you! Cracked! I have a glue for that. Hold still.', vex: 'You can see half a second ahead and you did not see THIS coming?', galewright: 'A hurricane in a lantern and no umbrella. That is my child.', manyfold: 'You will get a crease! Stand flat! FLAT!' },
+  bonk: ['That is for getting hurt! And eat this sandwich!', 'That is for scaring me! Now chew!', 'That did not hurt. I birthed you. I know what hurts.', 'And THAT is for not calling!', 'Saving the world is no excuse for skipping dinner!', 'I am hitting you because I love you. Lightly. With a slipper.', 'Look both ways! For cars AND for lasers!', 'There. Better? Good. Do not get used to it.', 'Your face will heal. My nerves will not!', 'Bend down, I cannot reach. Thank you.'],
+  slap: ['And YOU lot! Line up! LINE UP!', 'Which one of you touched my child? Never mind. All of you!', 'I have one slipper and a LOT of evening!', 'Does YOUR mother know where you are?', 'Do not run! It only makes the slipper angry!', 'You think you are scary? I have done school runs!', 'I am not angry. I am DISAPPOINTED. And also angry!', 'Take off that helmet when I am hitting you!', 'Shame! SHAME! And tuck that in!', 'I have been waiting all WEEK for somebody to deserve this!'],
+  bye: ['Right. I have a cake in the oven. Text me when you win.', 'Home by ten. The world can end at half past nine.', 'Put a scarf on. I do not care that you can fly.', 'I love you. Wash that suit. Not with the whites.', 'If they hit you again, tell them I know where they park.', 'There is soup. There is always soup. Goodbye!', 'You were very brave. Do not tell anyone I said so.', 'I am going. I am not crying. It is the rift. It is dusty.', 'Call your grandmother. She worries. I do not worry.', 'And stand up straight when you save people!'],
+  foe: ['Sorry, ma\'am!', 'Not the face!', 'She is not even a HERO!', 'I have a mother too! Please!', 'WHERE does it keep coming from?', 'I would like to go home now!', 'It BOUNCED!', 'Yes, ma\'am! No, ma\'am!', 'We were told there would be no mothers!', 'It smells of lavender!', 'I will write a letter of apology!', 'Tell my own mom I tried!'],
+};
