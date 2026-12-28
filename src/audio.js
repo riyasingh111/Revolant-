@@ -1,5 +1,6 @@
 // Music and effects are synthesised here. Voices are recordings made with tools/voices.mjs.
 import { tell } from './tell.js';
+import { Human } from './human.js';
 import { Spoken } from './spoken.js';
 const LINES = {
   enter: ['Volthaven. The lights are on. The danger is real.', 'Welcome to Volthaven. Try to leave it standing.', 'Another quiet night in Volthaven. That was a joke.', 'The city remembers you. So does the insurance company.', 'You came back. Good. Something else did too.'],
@@ -29,7 +30,7 @@ const sexOf = v => (HERS.test(v.name) ? 'f' : 'm');
 const fine = v => (/Natural|Neural|Premium/i.test(v.name) ? 3 : /Enhanced|Siri|Google/i.test(v.name) ? 2 : /Microsoft|Samantha|Daniel|Karen|Moira|Serena/i.test(v.name) ? 1 : /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Fred|Good News|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Wobble|Zarvox|eSpeak/i.test(v.name) ? -2 : 0);
 
 export class Sound {
-  constructor() { this.heat = 0; this.last = {}; this.vol = 0.8; this.voiceOn = true; this.spoken = new Spoken(); this.queue = []; this.busy = null; }
+  constructor() { this.heat = 0; this.last = {}; this.vol = 0.8; this.voiceOn = true; this.spoken = new Spoken(); this.people = new Human(); this.queue = []; this.busy = null; }
 
   start() {
     this.spoken.load(); if (this.x) { this.x.resume(); return; }
@@ -49,6 +50,7 @@ export class Sound {
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
     this.verb = x.createConvolver(); this.verb.buffer = ir;
     const wet = x.createGain(); wet.gain.value = 0.2; this.verb.connect(wet).connect(this.out); this.sfx.connect(this.verb);
+    this.people.load(x);
     this.noiseBuf = x.createBuffer(1, x.sampleRate, x.sampleRate);
     const n = this.noiseBuf.getChannelData(0); for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
     this.step = 0; this.next = x.currentTime + 0.1;
@@ -102,6 +104,11 @@ export class Sound {
     }
   }
 
+  // A hero's own breath and shout. Never on top of the same hero's words.
+  human(who, kind, near = 1, key) { if (!this.x || !this.voiceOn || this.low || this.busy?.who === who) return false; return this.people.play(this.x, this.sfx, who, kind, near, key); }
+  // The ring announcer, in line with everybody else who speaks.
+  call(name, urgent) { const clip = this.people.call(name); if (!clip) return; if (urgent) this.hush(); if (!this.voiceOn || this.low) return; this.queue.push({ who: 'announcer', text: '', clip, volume: 0.8, at: performance.now() }); this.pump(); }
+
   // Score: percussion, bass and brass come in as the fight heats up.
   sequence() {
     const x = this.x; if (x.state !== 'running' || this.war) return;
@@ -145,12 +152,13 @@ export class Sound {
   }
   async pump() {
     if (this.busy) return; let j; do j = this.queue?.shift(); while (j && performance.now() - j.at > 16000); if (!j) return; this.busy = j; j.mouth?.ready(j.text);
-    const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]); if (!this.spoken.list) await within(this.spoken.load(), 2000);
+    if (j.clip) { this.shout(j); return; } const within = (p, ms) => Promise.race([p, new Promise(r => setTimeout(r, ms, null))]); if (!this.spoken.list) await within(this.spoken.load(), 2000);
     const info = this.x && this.spoken.has(j.who, j.text), buf = info && await within(this.spoken.get(this.x, j.who, j.text), 3500); if (this.busy !== j) return; if (!buf) { this.read(j); return; }
     const x = this.x, src = j.src = x.createBufferSource(), g = x.createGain(), ear = x.createAnalyser(), wave = new Float32Array(ear.fftSize = 512); src.buffer = buf; g.gain.value = 1.25 * j.volume; src.connect(ear); src.connect(g).connect(this.out);
     if (j.mouth) { j.mouth.ready(j.text, info[0]); j.mouth.start(); j.mouth.level = () => { ear.getFloatTimeDomainData(wave); let e = 0; for (const v of wave) e += v * v; return Math.sqrt(e / 512); }; j.marks = []; for (let i = 1; i < info.length; i += 2) j.marks.push(setTimeout(() => this.busy === j && j.mouth.sync(info[i]), info[i + 1] * 1000)); }
     src.onended = () => this.over(j); j.timer = setTimeout(() => this.over(j), (buf.duration + 1.5) * 1000); this.dip(true); src.start();
   }
+  shout(j) { const x = this.x, s = j.src = x.createBufferSource(), g = x.createGain(); s.buffer = j.clip.buf; g.gain.value = j.volume; s.connect(g).connect(this.out); s.onended = () => this.over(j); j.timer = setTimeout(() => this.over(j), j.clip.len * 1000 + 800); this.dip(true); s.start(0, j.clip.at, j.clip.len); }
   over(j) { if (this.busy !== j) return; clearTimeout(j.timer); this.busy = null; j.mouth?.stop(); if (!this.queue.length) this.dip(false); this.pump(); }
   // Not recorded: sentence by sentence, a question rises, a shout is quicker, a pause is a pause.
   read(j) {
@@ -173,7 +181,7 @@ export class Sound {
     this.last[k] = now;
     const s = tell('an.' + k, LINES[k]);
     if (['wave', 'boss', 'win', 'bossdown'].includes(k)) this.play('horn');
-    this.speak(s, { urgent: true });
+    if (k === 'win' && this.x) { this.call('win', true); this.say('narrator', s); } else this.speak(s, { urgent: true });
     return s;
   }
   // Comic and rival lines, queued so a page reads in order.

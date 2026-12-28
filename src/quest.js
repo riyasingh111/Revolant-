@@ -61,13 +61,13 @@ export class QuestPlay {
   before(wait) {
     const M = this.M, touch = this.touch(), W = WORLDS[M.w], solo = this.S.room.kind === 'solo', best = this.rank.s.stars[this.n] || 0;
     this.open(box => {
-      const w = el('div', undefined, 'words'), ul = el('ul'), foot = el('footer'), go = this.btn(solo ? 'Start' : 'Ready', () => this.shut?.(true), 'go'); foot.append(go, this.btn('Menu', () => this.leave())); ul.append(...M.how.map(s => el('li', words(s, touch))));
+      const w = el('div', undefined, 'words'), ul = el('ul'), foot = el('footer'), go = this.btn(solo ? 'Start' : 'Ready', () => { if (solo) this.snd.call('go', true); this.shut?.(true); }, 'go'); foot.append(go, this.btn('Menu', () => this.leave())); ul.append(...M.how.map(s => el('li', words(s, touch))));
       const st = el('p', undefined, 'aim'); st.append('Stars: finish it', el('i'), M.second.toLowerCase(), el('i'), 'no falls'); w.append(el('small', `Mission ${this.n + 1} of ${MISSIONS.length}, ${W.n}`), el('h2', M.n), el('p', M.goal, 'goal'), ul, st, ...(best ? [stars(best, 'small')] : []), foot); box.replaceChildren(el('i', undefined, 'bar'), w); box.style.setProperty('--w', W.c);
       if (!solo) { let s = Math.ceil(wait); this.tick = setInterval(() => { s--; go.textContent = s > 0 ? `Ready, ${s}` : 'Go'; }, 1000); }
     }, () => this.leave()); this.snd.play('horn', 0.4); this.snd.as('narrator', `${M.n}. ${M.goal}.`);
   }
   after(m) {
-    const M = MISSIONS[m.n], won = m.s === 'won', R = this.rank, l0 = R.level; R.mute = true; R.queue.length = 0; const got = won ? R.mission(m.n, m.stars, this.S.room.kind !== 'solo' && this.people.size > 1) : 10; if (!won) R.xp(10); R.mute = false; const news = R.fresh.splice(0), last = m.n === MISSIONS.length - 1; this.snd.play(won ? 'ult' : 'hurt', 0.7);
+    const M = MISSIONS[m.n], won = m.s === 'won', R = this.rank, l0 = R.level; R.mute = true; R.queue.length = 0; const got = won ? R.mission(m.n, m.stars, this.S.room.kind !== 'solo' && this.people.size > 1) : 10; if (!won) R.xp(10); R.mute = false; const news = R.fresh.splice(0), last = m.n === MISSIONS.length - 1; this.snd.play(won ? 'ult' : 'hurt', 0.7); this.snd.call(won ? 'done' : 'failed', true); if (R.level > l0) this.snd.call('level');
     const show = () => this.open(box => {
       const w = el('div', undefined, 'words'), foot = el('footer'), again = () => { this.shut?.(); this.send({ t: 'quest', n: m.n }); }, on = () => { this.shut?.(); this.send({ t: 'quest', n: m.n + 1 }); };
       if (won && !last) foot.append(this.btn('Next mission', on, 'go'), this.btn('Again', again)); else foot.append(this.btn(won ? 'Again' : 'Try again', again, 'go')); foot.append(this.btn('Shop', () => { this.shut?.(); this.shop(show); }), this.btn('Menu', () => this.leave()));

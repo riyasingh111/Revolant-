@@ -151,7 +151,7 @@ export class Arcade {
       case 'warend': this.card(m.win ? 'The posts are yours' : 'They took the city this time', m.win ? 'Victory' : 'Defeat'); this.say(m.win ? 'victory' : 'defeat'); if (m.win) { this.best('war', this.v?.n || 1); for (let i = 0; i < 14; i++) fx.after(i * 0.25, () => { const q = V(me.pos.x + (Math.random() - 0.5) * 70, 30 + Math.random() * 25, me.pos.z - 20 - Math.random() * 40), c = any(['#ffd021', OURS, '#ff6fa8', '#b6f04a']); fx.burst(q, c, 90, 17, 0.55, 1.5, 4); this.snd.play('boom', 0.12); }); } return true;
       case 'shard': { const p = V(...m.p); fx.burst(p, TINTS[Math.max(0, this.u)][0], 80, 10, 0.4, 1); fx.ring(p, 5, TINTS[Math.max(0, this.u)][0], 0.7); this.snd.play('chime'); const who = this.people.get(m.by); if (m.left) this.caption(`${m.by === this.id() ? 'Shard!' : (who?.name || 'A friend') + ' found a shard.'} ${m.left} to go.`, 2); return true; }
       case 'gate': this.say('gate'); return true;
-      case 'jumpend': { const top = this.best('jump', m.n); this.card(top ? 'Your best run yet' : `Your best is ${this.store.get('best.jump', 0)}`, m.n + (m.n === 1 ? ' universe' : ' universes')); this.say('over'); return true; }
+      case 'jumpend': { const top = this.best('jump', m.n); if (top) this.snd.call('best', true); this.card(top ? 'Your best run yet' : `Your best is ${this.store.get('best.jump', 0)}`, m.n + (m.n === 1 ? ' universe' : ' universes')); this.say('over'); return true; }
     }
     return false;
   }
