@@ -13,3 +13,13 @@ charge.mp3, roar.mp3, field.mp3 "Crowd Shouting/Speaking Ambience" by StarNinjas
                             Real voices of StarNinjas and siblings (changed: layered, cut, levelled). Thank you!
 sitar.mp3                   "Chase scene 3/4 Sitar" by bobjt, CC-BY 3.0, https://opengameart.org/node/87911
                             Licence: https://creativecommons.org/licenses/by/3.0/ (changed: cut to a loop, made mono, levelled)
+
+Real human voices (human/), cut, levelled and joined into two files, all CC0 1.0. Thank you to every one of them:
+
+Heroes, men                 "Male Grunt/Yelling sounds" by HaelDB, https://opengameart.org/content/male-gruntyelling-sounds
+Heroes, women               "Female RPG Voice Starter Pack" by cicifyre (Cici Fyre), https://opengameart.org/content/female-rpg-voice-starter-pack
+Heavy falls                 "Female Hurt Grunts & Groans" by AuraVoice, https://opengameart.org/content/female-hurt-grunts-groans
+Villain's laugh             "Maniacal Laughter Pack 1" by AuraVoice, https://opengameart.org/content/maniacal-laughter-pack-1
+Announcer                   "Voiceover Pack" and "Voiceover Pack: Fighter" by Kenney (www.kenney.nl), voices Jeffrey M. Smith and Giselle
+                            https://opengameart.org/content/voiceover-pack-40-lines
+                            https://opengameart.org/content/voiceover-pack-fighter-40-taunts

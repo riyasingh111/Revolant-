@@ -291,7 +291,7 @@ const jobs = new Jobs({ touch: () => touch, scene, fx, snd, me, city, store, cap
 function slash() {
   if (space?.on) { space.cast('q', touch); return; } if (me.cd.sword > 0 || me.car >= 0 || pair.move || !quest.may('sword')) return; const G = big();
   me.cd.sword = 0.36; me.model.slash(); snd.play('slash'); send({ t: 'fx', k: 'slash' });
-  const heavy = me.model.combo === 0; let near = null, nd = 7 * G;
+  const heavy = me.model.combo === 0; snd.human(pick, heavy ? 'heavy' : 'swing'); let near = null, nd = 7 * G;
   for (const o of targets()) { const dx = o.x - me.pos.x, dz = o.z - me.pos.z, d = Math.hypot(dx, dz) - o.rad; if (d < nd && (dx * -Math.sin(me.cy) + dz * -Math.cos(me.cy)) / (d + o.rad + 0.01) > 0.3) { nd = d; near = o; } }
   me.yaw = near ? Math.atan2(me.pos.x - near.x, me.pos.z - near.z) : me.cy; me.shootT = 0.3;
   const fxx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
@@ -326,7 +326,7 @@ function cast(slot, assist) {
   else if (k === 'wings') { me.fly = 4; me.vel.y = 9; }
   powers[k](o, d, true, c, extra);
   send({ t: 'fx', k, o: o.toArray(), d: d.toArray() });
-  if (slot === 'r') { const l = tell('bark.r.' + pick, BARKS[pick].r); snd.bark(pick, l); comic.cutin(pick, h.r.n); bubble(id, l); } else if (slot === 'q' && Math.random() < 0.3) snd.bark(pick, tell('bark.q.' + pick, BARKS[pick].q));
+  if (slot === 'r') { const l = tell('bark.r.' + pick, BARKS[pick].r); snd.bark(pick, l); comic.cutin(pick, h.r.n); bubble(id, l); } else if (slot === 'q' && Math.random() < 0.3) snd.bark(pick, tell('bark.q.' + pick, BARKS[pick].q)); else snd.human(pick, 'heavy');
 }
 const liveMob = mid => { const m = mobs.get(mid); return { get x() { return m.pos.x; }, get y() { return m.pos.y; }, get z() { return m.pos.z; }, h: m.h }; };
 
@@ -338,12 +338,13 @@ function moveDir() {
 function jump() {
   if (me.car >= 0 || space?.on) return;
   if (me.ground) { me.vel.y = 11.5 * (big() > 1 ? 1.5 : 1); me.jumps = 1; } else if (me.jumps < 2 + town.has('boots')) { me.vel.y = 15; me.jumps = Math.max(2, me.jumps + 1); fx.ring(me.pos, 1.6, heroColor(pick), 0.35); snd.play('whoosh', 0.4); } else return;
-  me.ground = false;
+  me.ground = false; snd.human(pick, 'jump');
 }
 function toggleCar() {
   if (me.car >= 0) { const s = me.cy + Math.PI / 2; me.pos.x -= Math.sin(s) * -2.2; me.pos.z -= Math.cos(s) * -2.2; collide(city, me.pos, 0.45); send({ t: 'car', id: -1 }); me.car = -1; me.seat = 0; return; }
   const c = nearCar(); if (c) send({ t: 'car', id: c.id });
 }
+function roundCall([a, b] = S.bout || [0, 0]) { if (S.run?.type !== 'cup') return; snd.call(a && b ? 'final' : a || b ? 'round2' : 'round1', true); snd.call('fight'); }
 const nearCar = () => { let b = null, d = 4.5; if (space?.on || big() > 1) return null; for (const c of cars.values()) { const q = Math.hypot(c.pos.x - me.pos.x, c.pos.z - me.pos.z); if ((!c.driver || room4(c)) && q < d && me.pos.y < 2) { d = q; b = c; } } return b; };
 const room4 = c => { const p = people.get(c.driver); return !!p && p.id !== id && c.riders.length < SEATS.length && (!S.room.versus || p.crew === S.crew); };
 const rideWith = c => (c?.driver ? people.get(c.driver)?.name || 'a friend' : '');
@@ -547,7 +548,7 @@ function on(m) {
       for (const a of m.m) {
         seen.add(a[0]); let o = mobs.get(a[0]);
         if (!o) { const kind = SNAPS[a[1]], ship = SHIPS.includes(kind); if (ship && !space?.on) continue; o = S.game === 'epic' ? arcade.epic.fighter(kind) : a[11] === 3 ? Object.assign(new Mob('husk'), { kind: 'ally' }) : a[9] ? new Rival(a[9]) : ship ? new FoeShip(kind) : new Mob(kind); if (a[9] && S.run?.type === 'two') o.m.dim(); o.id = a[0]; o.tgt = V(a[2], a[3], a[4]); o.pos.copy(o.tgt); (ship ? space.scene : scene).add(o.root); mobs.set(a[0], o); if (ship) { o.yaw = a[5]; fx.burst(o.pos, '#ff8a4a', 26, 24, 1.4, 0.7); } else if (S.game !== 'epic') fx.burst(tmp.copy(o.pos).setY(1.2), kind === 'ally' ? '#4fd0ff' : '#ff6a3a', 18, 6, 0.4, 0.5); }
-        o.tgt.set(a[2], a[3], a[4]); o.tyaw = a[5]; o.hp = a[6]; o.max = a[7]; o.slow = a[8]; o.tpitch = a[10]; o.sur = a[11] || 0; if (o.kind === 'warden' || o.kind === 'rival' || o.kind === 'mother' || o.kind === 'overlord') S.boss = o;
+        o.tgt.set(a[2], a[3], a[4]); o.tyaw = a[5]; o.hp = a[6]; o.max = a[7]; o.slow = a[8]; o.tpitch = a[10]; o.sur = a[11] || 0; if (o.kind === 'warden' || o.kind === 'rival' || o.kind === 'mother' || o.kind === 'overlord') S.boss = o; if (o.kind === 'rival' && !o.called) { o.called = true; roundCall(); }
       }
       for (const [k, o] of mobs) if (!seen.has(k)) { o.dispose(); mobs.delete(k); }
       S.c = m.c; S.left = m.left; S.next = m.next; S.sc = m.sc; S.du = m.du; S.g = m.g; if (quest.on && m.q) quest.v = m.q; return;
@@ -555,30 +556,30 @@ function on(m) {
     case 'bye': { ropes.get(m.id)?.removeFromParent(); ropes.delete(m.id); const p = people.get(m.id); p?.model?.dispose(); if (p) space?.drop(p); people.delete(m.id); voice?.drop(m.id); return; }
     case 'wave': S.rift = m.rift; S.wave = m.n; S.waveT = t; if (m.realm !== S.realm) { S.realm = m.realm; if (!story.phase) world.setRealm(m.realm); realmCard(); } if (m.e >= 0) { const E = EVENTS[m.e]; snd.announce('wave'); caption(E.d, 5, E.n); } else caption(snd.announce(m.boss ? 'boss' : 'wave'), 4); return;
     case 'clear': S.rift = null; caption(snd.announce('clear'), 3.5); if (S.run) { const c = (S.run.type === 'two' ? SEASON2 : CHAPTERS)[S.run.i]; if (c.waves && ++S.run.done >= c.waves) finishRun(); } else story.waveCleared(m.n); return;
-    case 'cupwin': finishRun(); return;
+    case 'cupwin': snd.call(S.bout?.[1] ? 'winner' : 'flawless', true); finishRun(); return;
     case 'rwarn': { const o = mobs.get(m.id), h = HEROES[m.hero]; if (!o) return; o.castT = 1.5; comic.cutin(m.hero, h.r.n); fx.warn(V(...m.at), 10, 1.5); snd.as(m.hero, h.bark.r); bubble(m.id, h.bark.r); snd.play('ult', 0.6); return; }
     case 'rult': { const o = mobs.get(m.id); if (!o) return; const k = KIT[m.hero].r, p = V(...m.at), at = ['whitenight', 'upheaval', 'stasis', 'maelstrom', 'furnace', 'landfall'].includes(k) ? p : o.pos.clone(); powers[k](at, V(p.x - o.pos.x, 0, p.z - o.pos.z).normalize(), false, heroColor(m.hero)); if (k === 'leviathan') o.m.fold('leviathan', 2.8); fx.boom(p, 8, heroColor(m.hero)); fx.shake = 1; return; }
     case 'revive': { const p = people.get(m.id), b = people.get(m.by); feed(`${b?.name ?? 'A friend'} brought ${p?.name ?? 'someone'} back`); fx.ring(V(...m.at), 4, '#fff1cf', 0.9); fx.burst(V(...m.at), '#fff1cf', 50, 5, 0.3, 1.2, -2); snd.play('chime', hear(V(...m.at))); if (m.id === id) { S.dead = false; $('#dead').hidden = true; caption('You are not alone.', 2.5); lock(); } return; }
-    case 'win': realmCard(m.crew === S.crew ? 'Victory' : 'Defeat', CREWS[m.crew].name + ' wins'); caption(m.crew === S.crew ? snd.announce('win') || 'That was yours!' : 'Next one is yours. New city in five seconds.', 5); return;
-    case 'duel': if (m.s === 'start') { S.rift = null; if (m.realm !== S.realm) { S.realm = m.realm; world.setRealm(m.realm); } realmCard('First to ' + m.goal, 'Fight!'); snd.play('horn', 0.6); caption('Same health for everyone. Attacking ends your shield.', 4); } else caption('Your rival left. The city keeps you busy until the next one.', 4); return;
-    case 'bout': { S.bout = m.b; const h = S.boss?.hero || S.run?.i !== undefined && ladder()[S.run.i]; if (m.s === 'up') realmCard('Round to you', m.b[0] + ' : ' + m.b[1]); else if (m.s === 'down') realmCard('Round to ' + (S.run?.type === 'two' ? other() : HEROES[h]?.name || 'your rival'), m.b[0] + ' : ' + m.b[1]); else if (m.s === 'lost') { realmCard('Two rounds lost', 'Rematch'); S.bout = [0, 0]; } else if (m.s === 'go') caption('Full health, both of you. Fight!', 2.5); return; }
+    case 'win': realmCard(m.crew === S.crew ? 'Victory' : 'Defeat', CREWS[m.crew].name + ' wins'); if (m.crew !== S.crew) snd.call('lose', true); caption(m.crew === S.crew ? snd.announce('win') || 'That was yours!' : 'Next one is yours. New city in five seconds.', 5); return;
+    case 'duel': if (m.s === 'start') { S.rift = null; if (m.realm !== S.realm) { S.realm = m.realm; world.setRealm(m.realm); } realmCard('First to ' + m.goal, 'Fight!'); snd.play('horn', 0.6); snd.call('ready', true); snd.call('fight'); caption('Same health for everyone. Attacking ends your shield.', 4); } else caption('Your rival left. The city keeps you busy until the next one.', 4); return;
+    case 'bout': { S.bout = m.b; const h = S.boss?.hero || S.run?.i !== undefined && ladder()[S.run.i]; if (m.s === 'up') realmCard('Round to you', m.b[0] + ' : ' + m.b[1]); else if (m.s === 'down') realmCard('Round to ' + (S.run?.type === 'two' ? other() : HEROES[h]?.name || 'your rival'), m.b[0] + ' : ' + m.b[1]); else if (m.s === 'lost') { realmCard('Two rounds lost', 'Rematch'); S.bout = [0, 0]; snd.call('lose', true); } else if (m.s === 'go') { roundCall(m.b); caption('Full health, both of you. Fight!', 2.5); } return; }
     case 'mhit': {
-      const o = mobs.get(m.id); if (!o) return; o.flash = 0.07; const p = tmp.copy(o.pos); p.y += o.h * 0.6; fx.burst(p, '#ffb27a', 5, 5, 0.2, 0.3);
+      const o = mobs.get(m.id); if (!o) return; o.flash = 0.07; const p = tmp.copy(o.pos); p.y += o.h * 0.6; fx.burst(p, '#ffb27a', 5, 5, 0.2, 0.3); if (o.kind === 'rival') snd.human(o.hero, 'hurt', hear(p) * 0.75, 'rival');
       if (m.by === id) { snd.play('hit', 0.6); number(p, m.d); cross(); } return;
     }
     case 'mdie': {
       const o = mobs.get(m.id), p = V(...m.p), big = m.k === 'warden'; p.y += big ? 4 : 1.2; fx.burst(p, { lancer: '#c8f04a', ally: '#4fd0ff', bomber: '#ffc21a', splitter: '#c66bff', nurse: '#4dff9a', knight: '#6fb4ff', jumper: '#2affc8' }[m.k] || '#ff6a3a', big ? 250 : 34, big ? 20 : 9, big ? 0.8 : 0.35, big ? 2 : 0.7); if (big) { fx.boom(p, 14, '#ff6a3a'); fx.shake = 1.3; if (!S.game) caption(snd.announce('bossdown', 5) || '', 4); }
       for (let i = 0; i < (big ? 24 : 5); i++) { const v = V((Math.random() - 0.5) * 12, 4 + Math.random() * 7, (Math.random() - 0.5) * 12), q = p.clone(), s = (big ? 0.5 : 0.17) * (0.5 + Math.random()); fx.mesh('rock', fx.stone, 1.4, (n, k, dt) => { v.y -= 24 * dt; q.addScaledVector(v, dt); if (q.y < s) { q.y = s; v.multiplyScalar(0.5); v.y = Math.abs(v.y); } n.position.copy(q); n.rotation.x += v.z * dt; n.rotation.z += v.x * dt; n.scale.setScalar(Math.max(0.001, s * Math.min(1, (1 - k) * 4))); }, true); }
-      snd.play(big ? 'boom' : 'shatter', hear(p)); o?.dispose(); mobs.delete(m.id); if (m.by === id) { streak(); if (o?.cut) jobs.note('sword'); if (o?.high) jobs.note('air'); pair.killed(); } return;
+      snd.play(big ? 'boom' : 'shatter', hear(p)); if (o?.kind === 'rival') snd.human(o.hero, 'down', hear(p), 'rival'); o?.dispose(); mobs.delete(m.id); if (m.by === id) { streak(); if (o?.cut) jobs.note('sword'); if (o?.high) jobs.note('air'); pair.killed(); } return;
     }
-    case 'swing': { const o = mobs.get(m.id); if (o) o.act = 0; return; }
+    case 'swing': { const o = mobs.get(m.id); if (o) { o.act = 0; if (o.kind === 'rival') snd.human(o.hero, 'swing', hear(o.pos) * 0.75, 'rival'); } return; }
     case 'shot': {
       const o = mobs.get(m.id); if (!o) return; if (o.kind === 'rival') o.shotT = 0; else o.act = 0; const a = o.pos.clone(), b = V(...m.to); a.y += 1.6; if (o.kind === 'ally') { snd.play('shot', hear(a) * 0.12); const c = '#4fd0ff', d = b.clone().sub(a).normalize(); a.y -= 0.35; fx.mesh('cyl', glowMat(col(c, 2.6)), Math.max(0.05, m.fly), (n, k) => { n.position.lerpVectors(a, b, k); n.quaternion.setFromUnitVectors(UP, d); n.scale.set(0.045, 1.5, 0.045); }); fx.after(m.fly, () => fx.burst(b, c, 6, 4, 0.18, 0.25)); return; } snd.play('whoosh', hear(a) * (S.game === 'war' ? 0.16 : 0.35));
       fx.mesh('ball', new THREE.MeshBasicMaterial({ color: col('#c8f04a', 2.4) }), m.fly, (n, k) => { n.position.lerpVectors(a, b, k); n.scale.set(0.2, 0.2, 0.2); fx.spark(n.position.x, n.position.y, n.position.z, 0, 0, 0, '#c8f04a', 0.3, 0.25); }); fx.after(m.fly, () => fx.burst(b, '#c8f04a', 12, 5, 0.25, 0.35)); return;
     }
-    case 'slam': { const o = mobs.get(m.id), p = V(...m.at); if (o) o.act = 0; if (!S.metBoss && !S.game) { S.metBoss = true; gag('boss'); } fx.warn(p, m.r, m.fly); snd.play('horn', hear(p) * 0.4); fx.after(m.fly, () => { fx.boom(p, 6, '#ff4a22'); fx.ring(p, m.r + 2, '#ff8a4a'); snd.play('boom', hear(p)); fx.shake = Math.max(fx.shake, hear(p)); for (let i = 0; i < 10; i++) fx.spike(p.clone().add(V((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10)), 1.5 + Math.random() * 1.5, 0.6); }); return; }
-    case 'hurt': if (m.id === id) { if (S.room.versus || S.run?.type === 'cup') me.ult = Math.min(100, me.ult + m.d / me.max * 40); snd.play('hurt'); S.hurt = 1; fx.shake = Math.max(fx.shake, 0.4); if (me.hp - m.d < me.max * 0.25 && me.hp - m.d > 0) { const l = snd.announce('low', 14); if (l) caption(l, 2); } } else { const p = people.get(m.id); if (p?.pos) { fx.burst(tmp.copy(p.pos).setY(p.pos.y + 1.2), '#ff8a6a', 8, 4, 0.2, 0.3); if (m.by === id) { number(tmp, m.d); cross(); snd.play('hit', 0.6); } } } return;
-    case 'down': feed(`${people.get(m.id)?.name ?? 'Someone'} was taken down by ${m.by}`); if (space?.on) { const q = m.id === id ? me.pos : people.get(m.id)?.pos; if (q) space.blast(q.clone(), 'dart'); } if (m.id === id) { S.dead = true; S.streak = 0; me.car = -1; me.seat = 0; me.fly = 0; me.slam = false; $('#dead').hidden = false; caption(snd.announce('down'), 3); if (S.run?.type === 'cup') { const h = ladder()[S.run.i]; bubble([...mobs.keys()][0], RIVALS[h][2]); } setTimeout(() => S.dead && gag('death', 0.75), 1500); setTimeout(() => { if (S.dead) $('#again').focus(); }, 300); } else { const p = people.get(m.id); if (p?.pos) fx.boom(p.pos.clone(), 2.5, '#ff6a4a'); if (m.by === people.get(id)?.name) streak(); } return;
+    case 'slam': { const o = mobs.get(m.id), p = V(...m.at); if (o) o.act = 0; if (!S.metBoss && !S.game) { S.metBoss = true; gag('boss'); } snd.human('villain', 'laugh', Math.max(0.5, hear(p))); fx.warn(p, m.r, m.fly); snd.play('horn', hear(p) * 0.4); fx.after(m.fly, () => { fx.boom(p, 6, '#ff4a22'); fx.ring(p, m.r + 2, '#ff8a4a'); snd.play('boom', hear(p)); fx.shake = Math.max(fx.shake, hear(p)); for (let i = 0; i < 10; i++) fx.spike(p.clone().add(V((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10)), 1.5 + Math.random() * 1.5, 0.6); }); return; }
+    case 'hurt': if (m.id === id) { if (S.room.versus || S.run?.type === 'cup') me.ult = Math.min(100, me.ult + m.d / me.max * 40); snd.play('hurt'); if (!space?.on) snd.human(pick, 'hurt'); S.hurt = 1; fx.shake = Math.max(fx.shake, 0.4); if (me.hp - m.d < me.max * 0.25 && me.hp - m.d > 0) { const l = snd.announce('low', 14); if (l) caption(l, 2); } } else { const p = people.get(m.id); if (p?.pos) { fx.burst(tmp.copy(p.pos).setY(p.pos.y + 1.2), '#ff8a6a', 8, 4, 0.2, 0.3); snd.human(p.hero, 'hurt', hear(p.pos) * 0.7, m.id); if (m.by === id) { number(tmp, m.d); cross(); snd.play('hit', 0.6); } } } return;
+    case 'down': feed(`${people.get(m.id)?.name ?? 'Someone'} was taken down by ${m.by}`); if (space?.on) { const q = m.id === id ? me.pos : people.get(m.id)?.pos; if (q) space.blast(q.clone(), 'dart'); } if (m.id === id) { S.dead = true; S.streak = 0; me.car = -1; me.seat = 0; me.fly = 0; me.slam = false; $('#dead').hidden = false; snd.human(pick, 'down'); caption(snd.announce('down'), 3); if (S.run?.type === 'cup') { const h = ladder()[S.run.i]; bubble([...mobs.keys()][0], RIVALS[h][2]); } setTimeout(() => S.dead && gag('death', 0.75), 1500); setTimeout(() => { if (S.dead) $('#again').focus(); }, 300); } else { const p = people.get(m.id); if (p?.pos) { fx.boom(p.pos.clone(), 2.5, '#ff6a4a'); if (!space?.on) snd.human(p.hero, 'down', hear(p.pos), m.id); } if (m.by === people.get(id)?.name) streak(); } return;
     case 'spawn': if (m.y !== undefined) { me.cy = me.yaw = m.y; me.pitch = -0.08; } if (m.fresh) { me.ult = 0; me.car = -1; me.seat = 0; me.cd = { q: 0, e: 0, gun: 0, sword: 0 }; me.line = null; me.fly = 0; people.get(id).kills = 0; } me.pos.set(...m.at); me.vel.set(0, 0, 0); if (space?.on) space.home(m.at); me.hist = []; S.dead = false; $('#dead').hidden = true; if (S.run?.type === 'cup' || S.run?.type === 'two') me.pos.set(0, 0, 30); lock(); return;
     case 'push': me.vel.x += m.k[0] || 0; me.vel.y += m.k[1] || 0; me.vel.z += m.k[2] || 0; me.ground = false; return;
     case 'cars': syncCars(m.cars); return;
@@ -590,7 +591,7 @@ function on(m) {
       const p = people.get(m.id); if (!p?.model) return; const o = m.o && V(...m.o), d = m.d && V(...m.d);
       if (m.k === 'shot' && o && d) { fx.beam(o, d, heroColor(p.hero)); snd.play('shot', hear(o) * 0.5); }
       else if (m.k === 'line') { if (d) p.line = d; }
-      else if (m.k === 'slash') { p.model.slash(); if (p.pos) snd.play('slash', hear(p.pos) * 0.6); }
+      else if (m.k === 'slash') { p.model.slash(); if (p.pos) { snd.play('slash', hear(p.pos) * 0.6); snd.human(p.hero, 'swing', hear(p.pos) * 0.7, m.id); } }
       else if (Object.hasOwn(powers, m.k) && o) {
         powers[m.k](o, d || V(0, 0, -1), false, heroColor(p.hero)); if (m.k === 'afterimage') p.model.slash(); const fo = { foldbear: ['bear', 0.9], foldheron: ['heron', 4], leviathan: ['leviathan', 2.8] }[m.k]; if (fo) p.model.fold(...fo);
         if (KIT[p.hero].r === m.k && hear(o) > 0.2) snd.bark(p.hero, HEROES[p.hero].bark.r);
